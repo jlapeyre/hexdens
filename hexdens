@@ -7518,18 +7518,7 @@ sub auto_ticks {
     return @ticks;
 }
 
-# return true if $n is a power of two
-sub is_power_2_test {
-    my $n = shift;
-    deb "Testing $n for power of two";
-    if ( ( ($n) & ( $n - 1 ) ) == 0 ) {
-        deb " Yes";
-        return 1;
-    }
-    deb " No";
-    return 0;
-}
-
+# return true if $n is a power of two.
 # Lapeyre added the attempt to see if we have an integer
 sub is_power_2 {
     my $n    = shift;

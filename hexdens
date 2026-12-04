@@ -3085,7 +3085,7 @@ EOSHH
             my $h = $OptHandlers{$key}->[0];
             $h->{PRIORITY} = 1000000 unless exists $h->{PRIORITY};
         }
-        @keylist = sort { $OptHandlers{$b}->[0] <=> $OptHandlers{$a}->[0] } @keylist ;
+        @keylist = sort { $OptHandlers{$b}->[0]{PRIORITY} <=> $OptHandlers{$a}->[0]{PRIORITY} } @keylist;
         foreach my $key ( @keylist ) {
             my $hand = $OptHandlers{$key};    # h is the handler for option $key
             foreach my $h (@$hand) {

@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.35';
+our $VERSION = '0.36';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -76,7 +76,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.35 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.36 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -1214,7 +1214,7 @@ sub Shell::deb {
 # of readline method  in Gnu.pm.
 # removed 'autohistory' feature. This gave better control of
 # history. Like not adding same command twice in a row.
-
+# Tk support was also removed.
 sub Shell::tri_readline {
     my $term = shift;
     my $Attribs = $term;
@@ -1230,13 +1230,6 @@ sub Shell::tri_readline {
     $Attribs->{completion_entry_function} = $Attribs->{_trp_completion_function}
 	if (!defined $Attribs->{completion_entry_function}
                 && defined $Attribs->{completion_function});
-
-    # TkRunning support
-    #    if (not $Term::ReadLine::registered and $Term::ReadLine::toloop
-    #	and defined &Tk::DoOneEvent) {
-    #	$self->register_Tk;
-    #	$Attribs->{getc_function} = $Attribs->{Tk_getc};
-    #    }
 
     # call readline()
     my $line;
@@ -1267,16 +1260,11 @@ sub Shell::tri_readline {
 	}
     }
 
-    # add to history buffer
-    #    $self->add_history($line)
-    #	if (defined $self->{MinLength} && $self->{MinLength} > 0
-    #	    && length($line) >= $self->{MinLength});
     return $line;
 }                               # end sub tri_readline {
 
 
 our (%ComActs);
-#no strict 'vars';  # maybe this is not needed ??
 
 
 # commands set,unset,gset send their args here
@@ -1311,7 +1299,6 @@ sub Shell::set_options {
         }
         Hexdens::verbose( "parsing:'" . $st1 . "'" );
 
-        #  warn "WARNING $@" if $@;
         $st1 = quote_complex_interactive_command_args($st1);
         @ARGV = Text::ParseWords::shellwords($st1);    # preserve quoted strings
         if ( @ARGV == 0 ) {
@@ -1334,14 +1321,6 @@ sub Shell::set_options {
 sub Shell::command_completion_function {
     my ( $text, $line, $start ) = @_;
     my @coms = sort keys %ComActs;
-#    print("<<$text>><<$line>><<$start>>\n");
-#    $term->Attribs->{filename_completion_desired} = 1;
-#    $term->Attribs->{filename_quoting_desired} = 1;
-#    $term->Attribs->{filename_quote_characters} = " ";
-#    deb   "basic '" . $term->Attribs->{basic_quote_characters} . "'";
-#    deb   "fname q ch '" . $term->Attribs->{filename_quote_characters} . "'";
-#    deb   "bas wb ch <<" . $term->Attribs->{basic_word_break_characters} . ">>";
-#    deb   "compllete qu ch <<" . $term->Attribs->{completer_quote_characters} . ">>";
     $term->Attribs->{completer_quote_characters} = "'\""; # this one is necessary
     my $completion_words = [];
     if ( $line =~ /^\s*!/ ) {
@@ -1533,7 +1512,6 @@ sub Shell::run_shell {
 			$@ = '';
 		    }
                     $Text::Wrap::columns = $c - 20;    # works kinda
-                                                       #	deb("columns $c");
                     print
                        Text::Wrap::wrap( '', '', $Hexdens::HelpInteractive{$opt} ) . "";
                     return undef;
@@ -1602,8 +1580,7 @@ sub Shell::run_shell {
             $Hexdens::BatchFile = undef unless @batch_lines > 0;
         }
         elsif ( defined $term ) {
-# We use our own hacked version of readline routine
-#            $input = $term->readline($prompt);
+            # our own version of readline, see tri_readline
             $input = Shell::tri_readline($term,$prompt);
         }
         else {
@@ -1663,7 +1640,6 @@ sub Shell::quote_complex_interactive_command_args {
     $s =~ /^\s*(\S+)\s+(.+)/;
     my $h = \%Hexdens::OptHandlers;
 
-    #    deb( "quote got '$1' : '$2'");
     return $s unless defined $1;
     my $com = $1;
     my $arg = $2;
@@ -1726,7 +1702,6 @@ our (
     $KeyLineWScale,   $AxisLineWScale, $TickLineWScale,
     $TickLengthScale, $TickFontScale,  $KeyFontScale,
 
-    #$TitleFontScale,
     $AxisFontScale, $NumberPolyFontScale, $ExponentScale,
     $WriteBBox,    $WhiteBoxDraw, $PostScriptInterpreter,
     $GridDataFile, $DetectDataFormat, $RunShell,     $UseReadline,     $InterpolateCmd,
@@ -2811,9 +2786,6 @@ EOSHH
 	    if ($help_type eq 'options' or $help_type eq 'commands' ) {
 		$line =~ s/B<-/B</g if $help_type eq 'options';
 		if ($line =~ /^\s*$/ and $help_type eq 'options' ) {
-		    if ($option ne '' ) {
-#			$HelpInteractive{$option} = convert_pod_fragment_to_text($HelpInteractive{$option});
-		    }
 		    $option = '';
 		    next;
 		}
@@ -2826,29 +2798,21 @@ EOSHH
 			if( $option eq $_ ) { $command_flag = TRUE ;last}
 		    }
 		    if ($command_flag == TRUE) {
-#		        $line = '[command] ' . $line . ' : ';
 		        $line = '[command] ' . $line . "\n";
 		    }
 		    else {
 			my $us = '';
 			$us = ' (unset) ' if (exists $BoolVarList{$option} );
-#			$line = "[option] set $us" . $line . ' : '; # ugly this way
 #                        New paragraph gives correct pod formatting: so \n
 			$line = "[option] set $us" . $line . "\n";
-#			$line = "[option] set $us" . $line . '';
 		    }
 		}
 		if ($line =~ /^=item B<([^>]+)>/ and $help_type eq 'commands') {
-		    if ($option ne '' ) {
-#			$HelpInteractive{$option} = convert_pod_fragment_to_text($HelpInteractive{$option});
-		    }
 		    <$fh>;
 		    $option = $1;
 		    $line =~ s/=item//;
-#		    $line = '[command] ' . $line . ' : '; # this does not look good.
 #                   New paragraph gives correct pod formatting: so \n
 		    $line = '[command] ' . $line . "\n";
-#		    $line = '[command] ' . $line . '';
 		}
 		if ($option ne '' ) {
 		    $HelpInteractive{$option} = '' unless exists $HelpInteractive{$option};
@@ -3027,7 +2991,6 @@ EOSHH
         $str =~ s/^\s+//;
         $str =~ s/\s+$//;
 
-        #    deb("to_float $str");
         $! = 0;
         my ( $num, $unparsed ) = strtod($str);
         if ( ( $str eq '' ) || ( $unparsed != 0 ) || $! ) {
@@ -3369,8 +3332,6 @@ EOSHH
         }
         if ( exists $h->{hex} ) {    # this is broken
             $NumberOfSides = 3;
-            #	$LengthOfSide =   1/(sqrt(3)) unless exists $h->{sidelength};
-            #	$LengthOfSide =   sqrt(3)/2 unless exists $h->{sidelength};
             $LengthOfSide = 1.7 unless exists $h->{sidelength};
             $Rotation     = '30';
             $Rotation2    = '210';
@@ -3496,9 +3457,6 @@ EOSHH
 #########################################################################
 
 
-# options that are more complex than most; cannot be used from command line easily
-#sub handle_interactive_only
-
 # END Process Command Line Options
 #============================================================================
 
@@ -3573,7 +3531,6 @@ sub show_short_help {
 # are printed.
     print $ShortHelp;
     my $outst;
-#    my $parser = Pod::Simple::Text->new();
     my $parser = Pod::Text->new();
     $parser->output_string( \$outst );
     $parser->parse_file($ScriptName);
@@ -3655,10 +3612,6 @@ sub initialize {
     $E  = exp(1.0);
     setup_font_list();
     choose_font_names($Font) if defined $Font;
-#    if ( -e 'save.hexdens' ) {
-#        do 'save.hexdens';
-#        verbose "Reading save.hexdens";
-#    }
     check_if_software_is_installed();
     setup_command_completion();
     setup_interactive_help();
@@ -3856,7 +3809,6 @@ sub process_data_file_line {
         my @nums;           # temp storage for line of numbers.
         @Xs = @Ys = @V = ();
 
-        #    my $lastn=0;
         open my $INH, '<', $file or herror "Can't open '$file' for reading.";
         while (<$INH>) {
 	    @nums = process_data_file_line($_);
@@ -4122,7 +4074,6 @@ sub process_data_file_line {
 
     sub norm_linear {
 
-        #    print "max $max_v, min $min_v\n";
         if ( $max_v == $min_v ) {
             herror( "Zero range in data values!");
 	    return FALSE;
@@ -4130,7 +4081,6 @@ sub process_data_file_line {
         for my $i ( 0 .. $#Xs ) {
             $b[$i] = ( $V[$i] - $min_v ) / ( $max_v - $min_v );
             $nlin[$i] = $b[$i];
-            #	printf("%e\n", $nlin[$i]);
         }
 	return TRUE;
     }
@@ -4167,11 +4117,6 @@ sub process_data_file_line {
     sub scale_transform {
         my $x = shift;
         return $x * ( $ColorMapHi - $ColorMapLo ) + $ColorMapLo;
-    }
-
-    sub inv_scale_transform {
-        my $x = shift;
-        return ( $x - $ColorMapLo ) / ( $ColorMapHi - $ColorMapLo );
     }
 
     #  limits for first space  x1,x2
@@ -4240,8 +4185,6 @@ sub process_data_file_line {
 
 #==========================================================================
 # Example generation routines
-
-#{  # begin context
 
 our %example_data = (
     'sq1.dat' => {
@@ -4502,7 +4445,6 @@ sub print_hexagonal_data {
         for ( $i = $i1 ; $i <= $i2 ; $i += 1 ) {
             $xs2 = 1 - $xs2;                    # flip 0, 1
 
-            #	    $x = $xpos + ($ys*1/2);
             $x = $xpos - $xs * (.5);
             $y = $j * $ys;
             printf $EXH "%e %e %e\n", $x, $y, $v->[$ii]->[$jj];
@@ -4580,7 +4522,6 @@ sub ex_f1 {
     return .1 * sin( 3 * $x * $y ) * exp( -( $x * $x + $y * $y ) );
 }
 
-#}  #end context
 # END example generation routines
 #==========================================================================
 
@@ -4730,12 +4671,6 @@ sub pshexn {
     my $n = $NumberPolyDig;
     my ( $str, $flag ) = format_real( $V, $NumberPolyDig, $NumberPolySciLim );
 
-    #    if ( abs($V) < 1 and abs($V) > 0 ) {
-    #	$s = sprintf("%.${n}f",$V);
-    #	$s =~ s/0//;
-    #	print "$s\n";
-    #    }
-    #    else { 	$s = sprintf("%.2f",$V); }
     $str =~ s/^0//g;
     $str =~ s/0$//g;
     $str =~ s/e0/e/g;
@@ -4826,7 +4761,6 @@ sub make_yticks {
     my $nticks = scalar(@yticks);
     while ( $yticks[0] < $YBlo ) {
 
-        #	print STDERR "popping tick mark\n";
         shift(@yticks);
         shift(@syticks);
         $nticks--;
@@ -4881,18 +4815,13 @@ sub make_key_color_boxes {
         $kc[$i] = scale_transform( $kc[$i] ) if $UseColTrans == TRUE;
         $kb[$i] /= $NumKeyBars - 1;
 
-        #	$kb[$i] = inv_scale_transform($kb[$i]) if $UseColTrans == TRUE;
         $kb[$i] = inv_norm_power( $kb[$i] );
         $kb[$i] = inv_norm_linear( $kb[$i] ) if $ShowNormalized != 1;
-
-        #	print "col $kc[$i], val $kb[$i]\n";
     }
     $s = "gsave\n";
     for my $i ( 0 .. $NumKeyBars - 1 ) {
         $val = '';
 
-        #        $val = sprintf("%.10e",$kb[$i]);
-        #	$val = format_real($kb[$i]);
         $val = real_show( $kb[$i] ) if $i % $KeyLabelSkip == FALSE;
 
         # To move text left side of key, we need to know its width.
@@ -6136,15 +6065,7 @@ sub get_kdialog_openfilename {
         my ( $y, $x, $posn, $text ) = @_;
         my %lastchar = ( '^' => 'a', '^2' => 'a', '_' => 'a' );
         my %lastfont;
-        my @text;
-        if ( $LatexRun == TRUE ) {
-            @text = parse_text_string($text)
-#            $text =~ s/\\/\\\\/g;    # double the backslash
-#            @text = ( { TEXT => $text } );
-        }
-        else {
-            @text = parse_text_string($text)
-        }
+        my @text = parse_text_string($text);
         unshift( @text, { FONT => 'rm' } );
         my $scriptstate = '-';
         my $curfont     = 'rm';
@@ -6165,7 +6086,6 @@ sub get_kdialog_openfilename {
             elsif ( exists $text[$i]->{SCRIPT} ) {
                 my $scr = $text[$i]->{SCRIPT};
 
-                #	    $scr = '' if $scr eq '-';
                 if ( $scriptstate ne '-' ) {    # move back
                     $outst .= $scriptshifts{$scriptstate}->{OUT} . " rmoveto\n";
                 }
@@ -6193,7 +6113,6 @@ sub get_kdialog_openfilename {
                 $outst .= $scriptshifts{$scriptstate}->{IN} . " rmoveto\n"
                   unless $scriptstate eq '-';
 
-               #	    $outst .= "0 supshift rmoveto\n" unless $scriptstate eq '';
                 my $fullfont = get_font_name( $curfont, $scriptstate );
                 $outst .= "$fullfont setfont\n";
                 $lastfont{$scriptstate} = $fullfont;
@@ -6514,8 +6433,6 @@ WHITEEOL
             verbose "PostScript Pass 2, writing eps.";
             $header->{doctype} = "%!PS-Adobe-3.0 EPSF-3.0";
 
-#  this PageSize seem not useful and screw up epstopdf probably because they are wrong
-#	    $header->{pagesize} = "\n<< /PageSize [$xwidth $ywidth] >> setpagedevice\n";
             $header->{translate} = " -$ox1 -$oy1 translate";
             $header->{showpage}  = '';
             $header->{paper}     = '';
@@ -6575,10 +6492,6 @@ sub make_prolog {
     my $ylengthofside = $yside * ( $Yhi - $Ylo ) / ( $DYhi - $DYlo );
     my $string;
     my $square_root_of_three = sprintf( "%.6f", sqrt(3) / 2 );
-#    my $xlo_in_window_coords = data_to_window_transform_x($XBlo);
-#    my $xhi_in_window_coords = data_to_window_transform_x($XBhi);
-#    my $ylo_in_window_coords = data_to_window_transform_y($YBlo);
-#    my $yhi_in_window_coords = data_to_window_transform_y($YBhi);
     my $x_eq_0_in_window_coords = data_to_window_transform_x(0);
     my $y_eq_0_in_window_coords = data_to_window_transform_y(0);
     my $set_color    = density_color_com();
@@ -7311,7 +7224,6 @@ sub auto_ticks {
         $upper = $data_high;
     }
 
-    #    print STDERR "chose one '$tick_interval'\n";
     if ( ( $tick_interval eq 'auto' ) or ( $tick_interval == 0.0 ) ) {
         $rng = abs( $upper - $lower );
         if ( $rng == 0.0 ) {
@@ -7339,7 +7251,6 @@ sub auto_ticks {
         $intervals = -$tick_interval;
         $tick_interval = tick_intervals( $lower, $upper, $intervals );
 
-        #	print STDERR "chose $tick_interval\n";
         if ( $is_auto_low and $is_auto_high ) {
             $is_auto_low = $is_auto_high = $atFALSE;
             $lower = $tick_interval * floor( $lower / $tick_interval );
@@ -7363,8 +7274,6 @@ sub auto_ticks {
     if ( $is_auto_low or $is_auto_high ) {
         $delta = 0.01 * $tick_interval * ( $data_low == $data_high );
 
-        #	deb "delta $delta";
-        #	deb "1. tick interval $tick_interval, $data_low, $data_high";
         ( $auto_lower, $auto_upper ) =
           auto_bounds( $data_low - $delta, $data_high + $delta,
             $tick_interval );
@@ -7374,11 +7283,7 @@ sub auto_ticks {
         if ($is_auto_high) {
             $upper = $auto_upper;
         }
-
-        #	deb "got autlower $auto_lower";
     }
-
-    #    deb "got lower $lower";
 
     # Compute the range of ticks values:
     $start = floor( $lower / $tick_interval ) * $tick_interval;
@@ -7387,8 +7292,6 @@ sub auto_ticks {
         $end += $tick_interval;
     }
 
-    #    print "start $start, end: " , $end + ($tick_interval / 2.0),
-    #     " interval: $tick_interval" ."\n";
     #  use < end or <= end ?
     for (
         $i = $start ;
@@ -7399,9 +7302,6 @@ sub auto_ticks {
         push @ticks, $i;
     }
 
-  #    deb "after bounds2";
-  #    @ticks = arange( $start, $end + ($tick_interval / 2.0), $tick_interval );
-
     if ( scalar(@ticks) < 2 ) {
         @ticks = array( ( ( $lower - $lower * 1.0e-7 ), $lower ) );
     }
@@ -7411,12 +7311,6 @@ sub auto_ticks {
     if ( $bound_high eq 'fit' ) {
         $ticks[-1] = $upper;
     }
-
-    #    print "data_low $data_low, data_high $data_high: ";
-    #    for($i=0;$i<@ticks;$i++) {
-    #	print $ticks[$i], ", ";
-    #    }
-    #    print "\n";
 
     return @ticks;
 }
@@ -7500,7 +7394,6 @@ sub auto_interval {
         for my $j ( 0 .. $#$magic_intervals ) {
             $tmpdiff = abs( $$magic_intervals[$j] - $mantissas[$i] );
 
-            #	    print "$tmpdiff\n";
             if ( $tmpdiff < $min_difference ) {
                 $min_difference = $tmpdiff;
                 $min_mag_index  = $j;
@@ -7514,9 +7407,6 @@ sub auto_interval {
     $interval  = $$magic_intervals[$min_mag_index];
     $magnitude = $magnitudes[$min_man_index];
     $result    = $interval * $magnitude;
-
-    #    deb "int and mag '$interval', $magnitude";
-    #    deb "got result: interval $result";
 
     if ( $result == 0.0 ) {
         $result = 1e-12;
@@ -7621,10 +7511,8 @@ sub calc_bound {
     my ( $quotient, $remainder, $c1, $c2 );
     $quotient = floor( $end_point / $tick_interval );
 
-    #    print STDERR "$end_point, $tick_interval\n";
     $remainder = $end_point - $quotient * $tick_interval;
 
-    #    print STDERR "end $end_point, q $quotient, r $remainder\n";
     if (
         (
                ( $remainder == 0.0 )
@@ -7638,17 +7526,12 @@ sub calc_bound {
     $c1 = ( $quotient + 1.0 ) * $tick_interval;
     $c2 = $quotient * $tick_interval;
 
-    #    deb "c1 $c1, c2 $c2";
     if ($is_upper) {
         return $c1 if $c1 > $c2;
         return $c2;
-
-        #	return max( $c1, $c2 );
     }
     return $c1 if $c1 < $c2;
     return $c2;
-
-    #    return min( $c1, $c2 );
 }
 
 # End routines to compute tick marks

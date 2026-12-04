@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.29';
+our $VERSION = '0.30';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -37,13 +37,8 @@ use Text::Wrap;
 use Data::Dumper;
 use Carp;
 
-# Not finished. Find which executables are available
-my $HaveWhich = eval
-{
-    require File::Which;
-    FileWhich->import();
-  1;
-};
+# Use File::Which, if installed, to find helper programs. See ourwhich().
+my $HaveWhich = eval { require File::Which; 1; };
 
 =begin comment
 
@@ -81,7 +76,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.29 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.30 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -1572,7 +1567,6 @@ sub Shell::run_shell {
     my @coms = sort keys %ComActs;
     for ( ; ; ) {
         if ( defined $Hexdens::BatchFile ) {
-            deb "here is $Hexdens::BatchFile";
             if ( $Hexdens::BatchFile eq '-' ) {
                 @batch_lines = `cat`;
             }
@@ -2296,7 +2290,7 @@ sub ourwhich {
     my ($com) = @_;
     return File::Which::which($com) if $HaveWhich;
     # If no HaveWhich and MsWin, this will give nonsense.
-    my $path = `which $com`;
+    my $path = `which $com 2>/dev/null`;
     return undef if $path eq '';
     chomp($path);
     return $path;
@@ -2930,7 +2924,7 @@ EOSHH
     sub load_parameters {
         my ($fname) = @_;
         $fname = 'save.hexdens' unless defined $fname and not $fname =~ /^\s*$/;
-        do $fname;
+        load_param_file($fname);
         choose_font_names($Font) if defined $Font;
     }
 
@@ -2990,7 +2984,7 @@ EOSHH
         'posfloat'    => \&is_posfloat,
         'posfloat1'   => \&is_posfloat1,
         'float'       => \&is_float,
-        'int'         => \&is_int,
+        'int'         => \&is_integer,
         'posint'      => \&is_posint,
         'nonnegint'   => \&is_nonnegint,
         'nonnegfloat' => \&is_nonnegfloat,
@@ -2998,14 +2992,16 @@ EOSHH
     );
 
     our %CheckNames = (
-        'posfloat' => 'a positive floating point (including integers) number',
+        'posfloat' => 'a positive floating point number (including integers)',
         'posfloat1' =>
           'a positive floating point number less than or equal to 1',
         'float'       => 'a floating point number',
-        'int'         => 'an integer number',
-        'posint'      => 'an positive integer number',
-        'nonnegint'   => 'a non-negative integer number',
-        'nonnegfloat' => 'a non-negative floating point number'
+        'int'         => 'an integer',
+        'posint'      => 'a positive integer',
+        'nonnegint'   => 'a non-negative integer',
+        'nonnegfloat' => 'a non-negative floating point number',
+        'nonnegfloat1' =>
+          'a non-negative floating point number less than or equal to 1'
     );
 
 # $h is entire option hash for a single option
@@ -3027,7 +3023,7 @@ EOSHH
         $res  = &$code($val);
         if ( not defined $res ) {
             herror(
-                $h->{VAR} . " must be a " . $CheckNames{ $h->{CHK} } . "." );
+                $h->{VAR} . " must be " . $CheckNames{ $h->{CHK} } . "." );
             return undef;
         }
         return $val;
@@ -3654,18 +3650,35 @@ sub show_html_page {
     }
 }
 
+# Evaluate the perl code in parameter file $file in package Hexdens, so that
+# assignments like `$PlotWidth = 12;` set the program's variables.
+# (`do FILE` would compile it in package main, and since perl 5.26 `do`
+# no longer finds files in the current directory without a leading ./)
+sub load_param_file {
+    my ($file) = @_;
+    open my $fh, '<', $file or do {
+        hwarn("Can't read parameter file '$file': $!");
+        return;
+    };
+    my $code = do { local $/; <$fh> };
+    close($fh);
+    eval "package Hexdens; no strict 'vars';\n#line 1 \"$file\"\n$code\n; 1"
+      or hwarn("Error in parameter file '$file': $@");
+    return;
+}
+
 #  Read parameters from the files .hexdens
 #  and infilename.p and eval the perl code therein.
 sub initialize {
     if ( -e $Initfilename ) {
         verbose("Reading parameters from '$Initfilename'.");
-        do $Initfilename;
+        load_param_file($Initfilename);
     }
     else { verbose("Parameter file '$Initfilename' not found. Not loading."); }
     if ( defined $Infile ) {
         my $pfile = $Infile . "." . "p";
         if ( -e $pfile ) {
-            do $pfile;
+            load_param_file($pfile);
             verbose "Reading parameters from '$pfile'.";
         }
     }
@@ -3833,21 +3846,7 @@ sub process_data_file_line {
 	 or $line =~ /^\s*$/ ) { # blank lines
 	return();
     }
-    s/^\s*//;
-    chomp($line);
-    my @nums = split( /[^\.eE\d\+\-]+/, $line );
-    return (undef)  if @nums == 0;
-    return (@nums);
-}
-
-# not finished or working
-sub process_data_file_line_find_empty_lines {
-    my ($line) = @_;
-    if ( $line =~ /^\s*[\#\;\%\!]/    # skip comments
-	 or $line =~ /^\s*$/ ) { # blank lines
-	return();
-    }
-    s/^\s*//;
+    $line =~ s/^\s+//;
     chomp($line);
     my @nums = split( /[^\.eE\d\+\-]+/, $line );
     return (undef)  if @nums == 0;
@@ -7533,18 +7532,7 @@ sub auto_ticks {
     return @ticks;
 }
 
-# return true if $n is a power of two
-sub is_power_2_test {
-    my $n = shift;
-    deb "Testing $n for power of two";
-    if ( ( ($n) & ( $n - 1 ) ) == 0 ) {
-        deb " Yes";
-        return 1;
-    }
-    deb " No";
-    return 0;
-}
-
+# return true if $n is a power of two.
 # Lapeyre added the attempt to see if we have an integer
 sub is_power_2 {
     my $n    = shift;
@@ -8216,7 +8204,7 @@ sub test_data_reading {
         [ ["# comment\n"],    [] ],
         [ ["% comment\n"],    [] ],
         [ ["   \n"],          [] ],
-        [ ["  1 2 3\n"], [ 1, 2, 3 ], 'leading whitespace is stripped from $_, not $line' ],
+        [ ["  1 2 3\n"],      [ 1, 2, 3 ] ],
     );
     my $dir = tempdir( CLEANUP => 1 );
     my @cases = (
@@ -8224,7 +8212,8 @@ sub test_data_reading {
         [ "0 0\n1 0\n",        'two_col_data' ],
         [ "# c\n0 0 1\n",      'three_col_data' ],
         [ "1 2 3 4\n",         'grided_data' ],
-        [ "  0 0 1\n",         'three_col_data', 'leading whitespace adds an empty field' ],
+        [ "  0 0 1\n",         'three_col_data' ],
+        [ " 1 2 3 4\n",        'grided_data' ],
     );
     my $i = 0;
     foreach my $c (@cases) {
@@ -8273,7 +8262,6 @@ sub test_data_formats {
     my $three = ps_md5("$dir/three.dat.ps");
     isnt( $three, 'missing', 'plot of three-column data written' );
     isnt( ps_md5("$dir/two.dat.ps"), 'missing', 'plot of two-column data written' );
-    local $TODO = 'leading whitespace adds an empty field';
     is( ps_md5("$dir/indented.dat.ps"), $three, 'indented data plots like unindented data' );
 }
 
@@ -8294,11 +8282,7 @@ set bogus 3
 exit
 EOB
     my ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'b1' );
-    {
-        local $TODO = 'leftover debugging output';
-        unlike( $out, qr/^here is/m, 'batch: no debugging output' );
-    }
-    $out =~ s/^here is.*\n//m;
+    unlike( $out, qr/^here is/m, 'batch: no debugging output' );
     is( $out, <<"EOOUT", 'batch: set and show' );
 hexdens v$Hexdens::VERSION  Type 'help'.
 hexdens> set -title "Hello"
@@ -8317,12 +8301,10 @@ ColorMapLo = 0.5
 hexdens> set bogus 3
 hexdens> exit
 EOOUT
-    like( $err, qr/ColorMapLo must be/,       'batch: invalid value is reported' );
+    like( $err, qr/^ColorMapLo must be a non-negative floating point number less than or equal to 1\.$/m,
+        'batch: invalid value is reported' );
     like( $err, qr/Unknown option: bogus/,    'batch: unknown option is reported' );
-    {
-        local $TODO = 'invalid value message has no type name and warns';
-        unlike( $err, qr/Use of uninitialized/, 'batch: no warnings' );
-    }
+    unlike( $err, qr/Use of uninitialized/, 'batch: no warnings' );
 
     # A plot made with batch commands is the same as the same plot made from the command line.
     run_hexdens( $dir, '-ps', '-ex', 3 );
@@ -8338,6 +8320,35 @@ EOB
     my $cl = ps_md5("$dir/ex3.ps");
     isnt( $cl, 'missing', 'example 3 written' );
     is( ps_md5("$dir/tr1.dat.ps"), $cl, 'batch plot is the same as command line plot' );
+}
+
+# Parameter files: .hexdens, infile.p, and save/load.
+sub test_parameter_files {
+    my $dir = tempdir( CLEANUP => 1 );
+    spew( "$dir/show", "show cmlo\nexit\n" );
+    spew( "$dir/.hexdens", "\$ColorMapLo = 0.4;\n" );
+    my ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'show' );
+    like( $out, qr/^ColorMapLo = 0\.4$/m, '.hexdens sets parameters' );
+    is( $err, '', '.hexdens: no errors' );
+
+    spew( "$dir/.hexdens", "\$ColorMapLo = ;\n" );
+    ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'show' );
+    like( $err, qr/Error in parameter file '\.hexdens'/, 'error in .hexdens is reported' );
+    unlink("$dir/.hexdens");
+
+    run_hexdens( $dir, '-ps', '-ex', 3 );    # writes tr1.dat
+    run_hexdens( $dir, '-ps', '-tri', '-cmlo', '0.5', '-outfile', 'cl', 'tr1.dat' );
+    spew( "$dir/tr1.dat.p", "\$ColorMapLo = 0.5;\n" );
+    run_hexdens( $dir, '-ps', '-tri', '-outfile', 'pf', 'tr1.dat' );
+    unlink("$dir/tr1.dat.p");
+    run_hexdens( $dir, '-ps', '-tri', '-outfile', 'none', 'tr1.dat' );
+    my $cl = ps_md5("$dir/cl");
+    isnt( $cl, ps_md5("$dir/none"), 'cmlo changes the plot' );
+    is( ps_md5("$dir/pf"), $cl, 'infile.p sets parameters' );
+
+    spew( "$dir/b", "set cmlo 0.7\nsave\nset cmlo 0.1\nload\nshow cmlo\nexit\n" );
+    ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'b' );
+    like( $out, qr/^ColorMapLo = 0\.7$/m, 'save and load restore parameters' );
 }
 
 # Plots go through ghostscript for eps and pdf. Skipped if gs is not installed.
@@ -8381,6 +8392,7 @@ sub run {
     test_command_line();
     test_data_formats();
     test_batch();
+    test_parameter_files();
     test_ghostscript();
     test_example_snapshots();
     done_testing();

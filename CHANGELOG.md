@@ -4,6 +4,23 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.30 (2026-12-04)
+
+Bug fixes. Plots from the examples are unchanged.
+
+* Parameter files work again: `.hexdens`, `infilename.p` and `load`/`save.hexdens`
+  were silently ignored, because `do FILE` no longer searches the current
+  directory (perl 5.26) and ran the file in package `main`. Errors in a
+  parameter file are now reported.
+* Data files with leading whitespace on lines are read correctly. They were
+  taken for grid data and no plot was written.
+* Error messages for invalid option values are fixed ("must be a ." with a
+  warning, or "must be a a ...").
+* File::Which is used to find helper programs when installed; a typo meant it
+  never was.
+* Remove leftover debug output (`here is ...`) in batch mode.
+* Remove unused code (`is_power_2_test`, an unfinished copy of the data line parser).
+
 ## 0.29 (2026-12-04)
 
 New test suite. Plotting behavior is unchanged.

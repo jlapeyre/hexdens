@@ -1,10 +1,9 @@
-* pdf doc made from latex is ugly.
+* -pdfdoc needs pod2latex, which is no longer part of Perl. Fix it (e.g.
+  pod2pdf or pandoc) or remove the option.
 
 * add ability to write tick labels with numbers multiplied by powers
   of ten, so that the power of ten can be put into the label.
   Also the ability to use scientific notation on the tick labels.
-
-* lots of code cleaning: e.g. use routines to check values (not 'xpdf' everywhere, etc.)
 
 * saving and restoring not complete.
 
@@ -15,6 +14,3 @@
 * optionally doing the /pd postscript routine in perl might make rendering to pdf faster.
 
 * send commands to xpdf, such as 'raise' upon plotting.
-
-* Known bugs found by the test suite are recorded there as TODO tests
-  (run `hexdens -test`).

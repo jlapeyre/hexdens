@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.31';
+our $VERSION = '0.32';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -76,7 +76,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.31 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.32 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -1448,7 +1448,6 @@ sub Shell::command_completion_function {
                 return;
             }
             &Hexdens::do_example($_[0], 'view');
-            $Hexdens::Outfile = undef;
         },
         'man'  => sub { &Hexdens::show_man_page();  undef; },
         'html' => sub { &Hexdens::show_html_page(); undef; },
@@ -1722,7 +1721,7 @@ our (
 
     #$TitleFontScale,
     $AxisFontScale, $NumberPolyFontScale, $ExponentScale,
-    $WriteBBox,    $WhiteBoxDraw, $PostScriptInterpreter, $BBoxCommand,
+    $WriteBBox,    $WhiteBoxDraw, $PostScriptInterpreter,
     $GridDataFile, $DetectDataFormat, $RunShell,     $UseReadline,     $InterpolateCmd,
     $LatexRun, $FontScale, $Subscale, $Supscale, $SSupscale,
     );
@@ -1755,7 +1754,7 @@ our (
 our ($HaveXpdf, $HaveGv, $HaveGs) = (FALSE,FALSE,FALSE);
 our ($ProbedXpdf, $ProbedGv, $ProbedGs);
 
-our ( $InterruptSent, $ParameterList );
+our ($ParameterList);
 
 our (%Marks);
 our (%FontList);
@@ -2221,22 +2220,12 @@ our $Initfilename = '.hexdens';
 our $Infile;    # data file name
 our $ScriptName = $0;
 our $RunTests;    # set by -test or -generatetest
-our $TeXDoc = './hexdens.tex'; # should get this from $ScriptName
+our $LastOutfile;    # the plot file most recently written, for the viewer
 
 =for comment
   This prints some messages if the user has selected verbose mode.
 
 =cut
-
-# looks like this is not used
-sub INT_handler {
-    $InterruptSent = 1;
-}
-
-# disable this for now
-#$SIG{'INT'} = \&INT_handler;
-
-$InterruptSent = 0;
 
 # debugging routine.
 sub Hexdens::deb {
@@ -2743,7 +2732,6 @@ EOSHH
         }
     );    # end our %OptHandlers = (
 
-    our @HelpTopics;
     our %HelpInteractive;
     our @BoolVars;
     our %BoolVarList;
@@ -2879,7 +2867,6 @@ EOSHH
         $hand = [$hand]
           unless ref($hand) eq 'ARRAY';    # put single handler in an array
         foreach my $h (@$hand) {
-            push( @HelpTopics, $okey ) if exists $h->{HELP};
 	    if (exists $h->{VALTYPE} and $h->{VALTYPE} eq 'bool') {
 		push( @BoolVars, $okey );
 		$BoolVarList{$okey} = 1;
@@ -3542,18 +3529,15 @@ sub parameter_prolog {
 EOPAR
 }
 
-# names of output files
-our $Psfile;
-our $Pdffile;
-our $Epsfile;
-our $Ipefile;
-
-sub set_output_file_names {
-    my $infile = shift;
-    $Psfile  = "$infile.ps"; # todo. don't use interpolation
-    $Pdffile = "$infile.pdf";
-    $Epsfile = "$infile.eps";
-    $Ipefile = "$infile.ipe";
+# Return the names of the output files for base name $base.
+sub output_file_names {
+    my ($base) = @_;
+    return {
+        ps  => "$base.ps",
+        pdf => "$base.pdf",
+        eps => "$base.eps",
+        ipe => "$base.ipe",
+    };
 }
 
 # use this if the output format has changed to change the suffix.
@@ -3562,31 +3546,12 @@ sub change_ps_suffix {
 }
 
 
-# string to redirect stderr to stdout.
-# Apparently perl always invokes a bourne shell, so this works.
-our $Getstderr = ' 2>&1 1>/dev/null';
-
 # $Xlo,$Xhi,$Ylo,$Yhi are limits of data set, computed
 # on reading. $XBlo,$XBhi,$YBlo,$YBhi are the same with
 # a buffers. See read_data() below.
 our ( $Xlo,  $Xhi,  $Ylo,  $Yhi );     # 'window' units
 our ( $DXlo, $DXhi, $DYlo, $DYhi );    # limits in  physical data units
 our ( $XBlo, $XBhi, $YBlo, $YBhi );    # with padding
-
-# a few things that are written at the top of the PostScript file.
-our ( $DocTypeLine, $ShowPage, $PaperComments );
-
-######################################
-
-# ps command to switch colors; ps procedure to
-# draw polygon; ps procedure for filling polygon
-our ( $SetDensityColor, $Polypath, $WhichFill );
-# will be computed by gs and then inserted into file on second pass.
-our $BoundingBox = '';
-our $WhiteBox = '';
-# for postscript
-our $PageSize      = '';
-our $TranslatePlot = '';
 
 sub strip_spaces {
     my ($s) = @_;
@@ -3710,51 +3675,33 @@ sub check_if_software_is_installed {
  }
 }
 
-# set_polygon_params() Some parameters set by the user
-# just select a postscript procedure. Do this here.
-# The strings that are set here are postscript commands or procedures.
-sub set_polygon_params {
-    if ( $ColorMap eq 'hue' ) {
-        $SetDensityColor = " $Saturation $Brightness sethsbcolor";
-    }
-    elsif ( $ColorMap eq 'gray' ) {
-        $SetDensityColor = "setgray";
-    }
-    elsif ( $ColorMap eq 'saturation' ) {
-        $SetDensityColor = " $Hue exch $Brightness sethsbcolor ";
-    }
-    elsif ( $ColorMap eq 'brightness' ) {
-        $SetDensityColor = " $Hue exch $Saturation exch sethsbcolor ";
-    }
-    elsif ( $ColorMap eq 'satbright' ) {
-        $SetDensityColor = " $Hue exch dup sethsbcolor ";
-    }
-    if ( $NumberOfSides == 6 ) {
-        $Polypath = 'hexpoly';
-    }
-    elsif ( $NumberOfSides == 3 ) {
-        $Polypath = 'trianglepoly';
-    }
-    elsif ( $NumberOfSides == 4 ) {
-        $Polypath = 'squarepoly';
+# These return PostScript code or procedure names, chosen by settings.
 
-    }
-    elsif ( $NumberOfSides == 0 ) {
-        $Polypath = 'circlepoly';
-    }
-    else {
-        die "Only polygons with 3,4, or 6 sides are supported.";
-    }
-    if ( $PolyBorder == TRUE ) {
-        $WhichFill = 'polystfill';
-    }
-    elsif ( $PolyBorder == FALSE ) {
-        $WhichFill = 'polyfill';
-    }
-    else {
-        die "\$WhichFill must be set to '0' or '1', not '$WhichFill'";
-    }
-}    # end sub set_polygon_params {
+# Command that sets the fill color from a value on the stack.
+sub density_color_com {
+    return " $Saturation $Brightness sethsbcolor"       if $ColorMap eq 'hue';
+    return "setgray"                                    if $ColorMap eq 'gray';
+    return " $Hue exch $Brightness sethsbcolor "        if $ColorMap eq 'saturation';
+    return " $Hue exch $Saturation exch sethsbcolor "   if $ColorMap eq 'brightness';
+    return " $Hue exch dup sethsbcolor "                if $ColorMap eq 'satbright';
+    die "Unknown color map '$ColorMap'.\n";
+}
+
+# Procedure that draws one polygon (or circle).
+sub polygon_path_proc {
+    return 'hexpoly'      if $NumberOfSides == 6;
+    return 'trianglepoly' if $NumberOfSides == 3;
+    return 'squarepoly'   if $NumberOfSides == 4;
+    return 'circlepoly'   if $NumberOfSides == 0;
+    die "Only polygons with 3,4, or 6 sides are supported.";
+}
+
+# Procedure that fills a polygon, with or without a border.
+sub polygon_fill_proc {
+    return 'polystfill' if $PolyBorder == TRUE;
+    return 'polyfill'   if $PolyBorder == FALSE;
+    die "\$PolyBorder must be set to '0' or '1', not '$PolyBorder'";
+}
 
 #=====================================================================================#
 #  SECTION                                                                            #
@@ -3939,7 +3886,6 @@ sub process_data_file_line {
 	    }
 	    if ( @nums == 2 ) {
 		$type = 'two_col_data';
-                $DrawKey = FALSE;
                 $HaveTwoColData = TRUE;
 		last;
 	    }
@@ -3988,6 +3934,7 @@ sub process_data_file_line {
         $XBlo = $XBhi = $YBlo = $YBhi = undef;
         $Xlo  = $Xhi  = $Ylo  = $Yhi = undef;
         $DXlo = $DXhi = $DYlo = $DYhi = undef;
+        $HaveTwoColData = FALSE;
 
 	if ( $DetectDataFormat == TRUE) {
 	    $data_file_format = detect_data_file_format($file);
@@ -4494,8 +4441,8 @@ sub do_example {
     my $com = "$ScriptName $dis $args -outfile $outbase $name";
     print "$com\n";
     verbosesys $com;
-    $Outfile = $outbase;
-    print "ex " . ( $n + 1 ) . ": plot file $Outfile\n";
+    $LastOutfile = $outbase;
+    print "ex " . ( $n + 1 ) . ": plot file $LastOutfile\n";
     if ( defined $view and $view eq 'view' ) {
         check_viewer();
         $ViewerStarted = undef;
@@ -4739,11 +4686,11 @@ sub make_landscape_com {
 EOLL
 }
 
-sub set_initial_top_matter {
-    $DocTypeLine = "%!PS-Adobe-2.0";
-    $ShowPage    = 'showpage';
-
-    $PaperComments = <<'EOPAP';
+# Return a new PostScript header: the parts of the file that differ between
+# plain PostScript and eps/pdf output. write_output() fills in the bounding
+# box etc. for eps/pdf. A new header is made for each plot.
+sub new_ps_header {
+    my $paper = <<'EOPAP';
 
 %%DocumentPaperSizes: letter
 %%BeginSetup
@@ -4754,8 +4701,16 @@ sub set_initial_top_matter {
 } stopped cleartomark
 %%EndSetup
 EOPAP
-
-}    # emacs parser complains here, but it is wrong.
+    return {
+        doctype   => "%!PS-Adobe-2.0",
+        showpage  => 'showpage',
+        paper     => $paper,    # paper size comments
+        bbox      => '',        # bounding box, computed by gs
+        whitebox  => '',
+        pagesize  => '',
+        translate => '',
+    };
+}
 
 sub real_show {
     my $x = shift;
@@ -4960,6 +4915,7 @@ sub make_yticks {
 
 sub make_key_color_boxes {
     my $s = '';
+    my $set_color = density_color_com();
     my ( $i, $val );
     my @kb = ( 0 .. $NumKeyBars );    # numerical value
     my @kc = ( 0 .. $NumKeyBars );    # color
@@ -4991,7 +4947,7 @@ sub make_key_color_boxes {
  keywidth 0 rlineto
  0 keybarheight neg rlineto
  closepath
- $kc[$i]  $SetDensityColor
+ $kc[$i]  $set_color
  gsave
  fill
  grestore
@@ -6400,8 +6356,10 @@ sub get_kdialog_openfilename {
     # These postscript commands are interspersed in the prolog.
     sub create_interspersed_postscript {
         $keycolorboxes_com = $drawkey_com = '';
-        $keycolorboxes_com = make_key_color_boxes() if $DrawKey == TRUE;
-        $drawkey_com = 'drawkey' if $DrawKey == TRUE;
+        # Two-column data has no values to show in a key.
+        my $draw_key = $DrawKey == TRUE && !$HaveTwoColData;
+        $keycolorboxes_com = make_key_color_boxes() if $draw_key;
+        $drawkey_com = 'drawkey' if $draw_key;
         $trihex_com = $alltrihex_com = '';
         if ( $TriHexDraw == 1 or $TriHexDraw == 2 ) {
             $trihex_com = 'pcx pcy trihex';
@@ -6420,8 +6378,9 @@ sub get_kdialog_openfilename {
 
     # must call create_interspersed_postscript above first.
     sub set_prolog_string {
+        my ($header) = @_;
         $prolog = make_prolog( $keycolorboxes_com, $drawkey_com, $trihex_com,
-            $alltrihex_com, $landscape_com, $font_declarations_com );
+            $alltrihex_com, $landscape_com, $font_declarations_com, $header );
     }
 
     sub create_post_prolog_strings {
@@ -6460,6 +6419,7 @@ sub get_kdialog_openfilename {
     }
 
     sub make_entire_postscript_file {
+        my ($header) = @_;
 	my $drawframe = '';
 	$drawframe = 'drawframe' if $FrameDraw == TRUE;
         my $string = <<"EPS";
@@ -6477,7 +6437,7 @@ $xlabel
 $ylabel
 $marks
 $drawkey_com
-$ShowPage
+$header->{showpage}
 %%EOF
 EPS
 
@@ -6487,10 +6447,10 @@ EPS
 
     #
     sub print_ps_file {
-        my $outfile = shift;
+        my ( $outfile, $header ) = @_;
         open my $PSH, '>' , $outfile
           or die "Unable to open the file '$outfile' for writing";
-        print $PSH make_entire_postscript_file();
+        print $PSH make_entire_postscript_file($header);
         close($PSH);
     }    # end print_ps_file(...
 
@@ -6498,14 +6458,15 @@ EPS
 
 #*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
 
-# Create nearly all the postscript code.
+# Create nearly all the postscript code. Returns the PostScript header,
+# which write_output() needs.
 sub prepare_ps_file {
-    set_polygon_params();
     setup_mixed_fonts();
-    set_initial_top_matter();
+    my $header = new_ps_header();
     create_interspersed_postscript();
-    set_prolog_string();
+    set_prolog_string($header);
     create_post_prolog_strings();
+    return $header;
 }
 
 =begin comment
@@ -6540,8 +6501,10 @@ seem to be useful. In converting the eps to pdf, the gs arguments -dDEVICEWIDTHP
 =cut
 
 sub write_output {
+    my ( $header, $files ) = @_;
+    my $outfile;    # the file written
     verbose "Writing $PSFormat output...";
-    $BoundingBox = '';
+    $header->{bbox} = '';
     if ( $WriteBBox == TRUE or $PSFormat eq 'eps' or $PSFormat eq 'pdf' ) {
         if ( not defined $PostScriptInterpreter
             or $PostScriptInterpreter eq '' )
@@ -6549,17 +6512,17 @@ sub write_output {
             herror("Can't create eps,pdf, and bounding box. No ghostscript");
         }
         verbose "PostScript Pass 1.";
-        print_ps_file( $Psfile . ".tmp" );
+        print_ps_file( $files->{ps} . ".tmp", $header );
 # Computing the bbox for eps files would be a PITA.
 # I assume a ghostscript interpreter is present and
 # ask it to compute the bbox.
-        $BBoxCommand = $PostScriptInterpreter .  $PostScriptInterpreterOptions .
-            " -q -dNOPAUSE -dBATCH -sDEVICE=bbox ";
-        my $bboxcom = "$BBoxCommand \"$Psfile.tmp\" $Getstderr";
+        # gs writes the bounding box to stderr; capture only that.
+        my $bboxcom = $PostScriptInterpreter . $PostScriptInterpreterOptions
+          . " -q -dNOPAUSE -dBATCH -sDEVICE=bbox \"$files->{ps}.tmp\" 2>&1 1>/dev/null";
         verbose $bboxcom;
-        $BoundingBox = `$bboxcom`;
-        chomp($BoundingBox);
-        my @lines = split( '\n', $BoundingBox );
+        $header->{bbox} = `$bboxcom`;
+        chomp($header->{bbox});
+        my @lines = split( '\n', $header->{bbox} );
 
         foreach (@lines) {
             if ( not /^\%\%/ ) {
@@ -6586,8 +6549,8 @@ sub write_output {
                     verbose(
                         "Plot too big, rescaling PlotWidth from $PlotWidth.");
                     $PlotWidth *= 0.9;
-                    prepare_ps_file();
-                    write_output();
+                    my $new_header = prepare_ps_file();
+                    write_output( $new_header, $files );
                     check_viewer();
                     return undef;
                 }
@@ -6598,9 +6561,9 @@ sub write_output {
             }
             $outline[$i] = join( " ", @bnums );
 
-            $WhiteBox = '';
+            $header->{whitebox} = '';
             if ( $WhiteBoxDraw == TRUE ) {
-                $WhiteBox = <<"WHITEEOL";
+                $header->{whitebox} = <<"WHITEEOL";
                        % draw white box to keep foreign bbox from clobbering margins
 		       gsave
                        1 setlinewidth
@@ -6617,59 +6580,59 @@ sub write_output {
 WHITEEOL
             }    # end  if ($WhiteBoxDraw == TRUE)
         }
-        $BoundingBox   = $outline[0] . "\n" . $outline[1];
-        $BoundingBox   = "\n" . $BoundingBox;
-        $PageSize      = "\n";
-        $TranslatePlot = '';
+        $header->{bbox}      = "\n" . $outline[0] . "\n" . $outline[1];
+        $header->{pagesize}  = "\n";
+        $header->{translate} = '';
 
         verbose "PSFormat is $PSFormat.";
         if ( $PSFormat eq 'ps' ) {
-            set_prolog_string();
-            $Outfile = $Psfile;
-            print_ps_file($Outfile);
+            set_prolog_string($header);
+            $outfile = $files->{ps};
+            print_ps_file( $outfile, $header );
         }
         if ( $PSFormat eq 'eps' or $PSFormat eq 'pdf' ) {
             verbose "PostScript Pass 2, writing eps.";
-            $DocTypeLine = "%!PS-Adobe-3.0 EPSF-3.0";
+            $header->{doctype} = "%!PS-Adobe-3.0 EPSF-3.0";
 
 #  this PageSize seem not useful and screw up epstopdf probably because they are wrong
-#	    $PageSize = "\n<< /PageSize [$xwidth $ywidth] >> setpagedevice\n";
-            $TranslatePlot = " -$ox1 -$oy1 translate";
-            $ShowPage      = '';
-            $PaperComments = '';
-            set_prolog_string();
+#	    $header->{pagesize} = "\n<< /PageSize [$xwidth $ywidth] >> setpagedevice\n";
+            $header->{translate} = " -$ox1 -$oy1 translate";
+            $header->{showpage}  = '';
+            $header->{paper}     = '';
+            set_prolog_string($header);
             if ( $PSFormat eq 'eps' ) {
-                $Outfile = $Epsfile;
-                print_ps_file($Outfile);
+                $outfile = $files->{eps};
+                print_ps_file( $outfile, $header );
             }
             else {    # for pdf file
-                print_ps_file("$Psfile.tmp");
+                print_ps_file( "$files->{ps}.tmp", $header );
             }
         }
         if ( $PSFormat eq 'pdf' ) {
             verbose "PostScript Pass 3, writing pdf.";
-            verbose "Plot translation for pdf: $TranslatePlot.";
-            $Outfile = $Pdffile;
+            verbose "Plot translation for pdf: $header->{translate}.";
+            $outfile = $files->{pdf};
             my $com =
 "$PostScriptInterpreter -q -dBATCH -dNOPAUSE -sFONTPATH='$FontPath' $PostScriptInterpreterOptions "
-              . "-sOutputFile=\"$Outfile\" -sDEVICE=pdfwrite -dDEVICEWIDTHPOINTS=$xwidth "
-              . "-dDEVICEHEIGHTPOINTS=$ywidth \"$Psfile.tmp\"";
+              . "-sOutputFile=\"$outfile\" -sDEVICE=pdfwrite -dDEVICEWIDTHPOINTS=$xwidth "
+              . "-dDEVICEHEIGHTPOINTS=$ywidth \"$files->{ps}.tmp\"";
             verbosesys $com;
             if ( $LatexRun == TRUE ) {
-                $com = "$PdfToIpe \"$Pdffile\" &> /dev/null";
+                $com = "$PdfToIpe \"$files->{pdf}\" &> /dev/null";
                 verbosesys $com;
-                $com = "$IpeToIpe -pdf \"$Ipefile\" &> /dev/null";
+                $com = "$IpeToIpe -pdf \"$files->{ipe}\" &> /dev/null";
                 verbosesys $com;
             }
         }
     } # end   if ( $WriteBBox == TRUE or $PSFormat eq  'eps' or $PSFormat eq  'pdf' )
     else {
-        $Outfile = $Psfile;
-        verbose "Writing plain PostScript file $Outfile.";
-        print_ps_file($Outfile);
+        $outfile = $files->{ps};
+        verbose "Writing plain PostScript file $outfile.";
+        print_ps_file( $outfile, $header );
     }
-    verbosesys "rm -f \"$Psfile" . ".tmp\"";
-    signal_viewer($Outfile);
+    verbosesys "rm -f \"$files->{ps}" . ".tmp\"";
+    $LastOutfile = $outfile;
+    signal_viewer($outfile);
 
     # end of program
 }
@@ -6683,7 +6646,7 @@ WHITEEOL
 sub make_prolog {
 
     my ( $keycolorboxes_com, $drawkey_com, $trihex_com, $alltrihex_com,
-        $landscape_com, $font_declarations_com )
+        $landscape_com, $font_declarations_com, $header )
       = @_;
 
     my $lengthofside =
@@ -6698,14 +6661,17 @@ sub make_prolog {
 #    my $yhi_in_window_coords = data_to_window_transform_y($YBhi);
     my $x_eq_0_in_window_coords = data_to_window_transform_x(0);
     my $y_eq_0_in_window_coords = data_to_window_transform_y(0);
+    my $set_color    = density_color_com();
+    my $polygon_path = polygon_path_proc();
+    my $polygon_fill = polygon_fill_proc();
 
 ### A very long string follows
     $string = <<"TOPEOL";
-$DocTypeLine$BoundingBox$PageSize$TranslatePlot
+$header->{doctype}$header->{bbox}$header->{pagesize}$header->{translate}
 %%Title: (Density plot of $Infile)
 %%Creator: hexdens v$VERSION
 %%Orientation: Portrait
-%%Pages: 1$PaperComments
+%%Pages: 1$header->{paper}
 %%Magnification: 1.0000
 %%EndComments
 
@@ -6713,7 +6679,7 @@ $DocTypeLine$BoundingBox$PageSize$TranslatePlot
 %/PolyDensDict 200 dict def
 %PolyDensDict begin
 
-$WhiteBox
+$header->{whitebox}
 
 /in {72 mul} def  %  convert points to inches
 /cm {28 mul} def  %  convert points to cm
@@ -6746,7 +6712,7 @@ $landscape_com
 /polyrotationtwo $Rotation2 def
 % choose which polygon to draw
 /whichpoly {
-     $Polypath
+     $polygon_path
 } bind def
 
 
@@ -6764,7 +6730,7 @@ $landscape_com
 % choose painting method
 % fill or fill-and-stroke
 /polypaint {
-    $WhichFill
+    $polygon_fill
 }  def
 
 
@@ -6841,7 +6807,7 @@ $font_declarations_com
 
 % choose one of setgray or sethsbcolor
 /polyfill {
-    $SetDensityColor
+    $set_color
     fill
 } bind def
 
@@ -6849,7 +6815,7 @@ $font_declarations_com
 /Spolystfill {
     gsave
     currentpoint translate
-    $SetDensityColor
+    $set_color
     hexpoly ufill
     0 setgray
     hexpoly ustroke
@@ -7868,8 +7834,8 @@ sub do_examples {
     setup_example_plots();
     do_example( $ExampleNumber, 'noview' );
     if ( defined $Display and $Display == TRUE ) {
-        verbose "$GvExe $GvOpts $Outfile.";
-        launch_viewer($Outfile);
+        verbose "$GvExe $GvOpts $LastOutfile.";
+        launch_viewer($LastOutfile);
     }
 }
 
@@ -7900,7 +7866,6 @@ sub do_all_examples {
         else { sleep $DoAllExamples; }
     }
     $SIG{INT} = undef;
-    $Outfile = undef;    # so subsequent plots recompute Outfile
 }
 
 sub check_viewer {
@@ -7918,7 +7883,7 @@ sub check_viewer {
             verbose "Checking if viewer already exists: result $exists.\n";
             return if $exists;
         }
-        launch_viewer($Outfile);
+        launch_viewer($LastOutfile);
         $ViewerStarted = TRUE;
     }
 }
@@ -7938,7 +7903,6 @@ sub plot_or_replot {
     if ( $input_filename =~ /\w/ ) {
         $Infile   = $input_filename;
         $HaveData = FALSE;
-#        $Outfile  = undef;          # not sure if this will break something else YES it will BROKE
     }
     my $res = 1;
     if ( defined $HaveData and $HaveData == TRUE ) {
@@ -7958,9 +7922,9 @@ sub plot_or_replot {
     else {
         $outfilebase = $Infile;
     }
-    set_output_file_names($outfilebase);
-    prepare_ps_file();
-    write_output();
+    my $files  = output_file_names($outfilebase);
+    my $header = prepare_ps_file();
+    write_output( $header, $files );
     check_viewer();
     return undef;
 }
@@ -8224,7 +8188,6 @@ sub test_data_reading {
         my $file = "$dir/d" . $i++;
         spew( $file, $data );
         local $TODO = $todo;
-        local $Hexdens::DrawKey        = $Hexdens::DrawKey;
         local $Hexdens::HaveTwoColData = $Hexdens::HaveTwoColData;
         is( Hexdens::detect_data_file_format($file), $want, "detect_data_file_format: $want" );
     }
@@ -8323,6 +8286,15 @@ EOB
     my $cl = ps_md5("$dir/ex3.ps");
     isnt( $cl, 'missing', 'example 3 written' );
     is( ps_md5("$dir/tr1.dat.ps"), $cl, 'batch plot is the same as command line plot' );
+
+    # Settings from an eps/pdf plot must not leak into a later ps plot.
+    spew( "$dir/b3", "set nodisplay\nset tri\nset pdf\nset outfile first\nplot tr1.dat\n"
+          . "set ps\nset outfile second\nreplot\nexit\n" );
+    spew( "$dir/b4", "set nodisplay\nset tri\nset ps\nset outfile fresh\nplot tr1.dat\nexit\n" );
+    run_hexdens( $dir, '-batch', 'b3' );
+    run_hexdens( $dir, '-batch', 'b4' );
+    isnt( ps_md5("$dir/fresh.ps"), 'missing', 'ps plot written' );
+    is( ps_md5("$dir/second.ps"), ps_md5("$dir/fresh.ps"), 'ps plot after a pdf plot is the same as a fresh ps plot' );
 }
 
 # Parameter files: .hexdens, infile.p, and save/load.
@@ -8378,6 +8350,23 @@ sub test_outfile_suffix {
         is_deeply( \@files, [$want], "$label writes $want" );
         like( slurp("$d/$want") // '', $content, "$want has the right format" );
     }
+    # Each plot is named after its own data file, not the previous one.
+    my $d = "$dir/two_files";
+    mkdir $d;
+    system("cp '$dir/tr1.dat' '$d/a.dat'; cp '$dir/tr1.dat' '$d/b.dat'");
+    spew( "$d/b", "set nodisplay\nset ps\nset tri\nplot a.dat\nplot b.dat\nexit\n" );
+    run_hexdens( $d, '-batch', 'b' );
+    ok( -e "$d/a.dat.ps" && -e "$d/b.dat.ps", 'second plot in a session is named after its data file' );
+
+    # A key is drawn for three-column data even after plotting two-column data.
+    $d = "$dir/key";
+    mkdir $d;
+    spew( "$d/two.dat",   join( '', map { my $x = $_; map { "$x $_\n" } 0 .. 3 } 0 .. 3 ) );
+    spew( "$d/three.dat", join( '', map { my $x = $_; map { "$x $_ " . ( $x + $_ ) . "\n" } 0 .. 3 } 0 .. 3 ) );
+    spew( "$d/b", "set nodisplay\nset ps\nplot two.dat\nshow key\nplot three.dat\nexit\n" );
+    my ( $st, $out ) = run_hexdens( $d, '-batch', 'b' );
+    like( $out, qr/^DrawKey = TRUE$/m, 'plotting two-column data does not change the key setting' );
+    like( slurp("$d/three.dat.ps") // '', qr/^drawkey$/m, 'key drawn for three-column data after two-column data' );
 }
 
 # Plots go through ghostscript for eps and pdf. Skipped if gs is not installed.

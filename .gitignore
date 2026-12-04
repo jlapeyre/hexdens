@@ -1,4 +1,6 @@
 *.pdf
+*.ps
+*.eps
 *.dat
 *.txt
 *.html

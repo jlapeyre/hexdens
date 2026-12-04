@@ -24,11 +24,9 @@ GNU General Public License for more details.
 
 package Hexdens;
 
-# Unfortunately we have to copy the version manually right after section
-# =NAME.  I don't know a good place or way to include version number
-# in the user documentation. After an hour of googling I cannot find
-# any mention of the topic whatsoever.
-our $VERSION = '0.27';
+# When changing the version, also change it in the pod section =head1 NAME,
+# then regenerate DOC.pod with `hexdens -poddoc`.
+our $VERSION = '0.28';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -39,54 +37,13 @@ use Text::Wrap;
 use Data::Dumper;
 use Carp;
 
-# Not finished. Find which exectuables are available
+# Not finished. Find which executables are available
 my $HaveWhich = eval
 {
     require File::Which;
     FileWhich->import();
   1;
 };
-
-# Unused at the moment
-# sub deb;
-
-#  use this to avoid failure of the entire program if a function is missing
-#use autouse MODULENAME;
-
-# Tue Oct 20 17:45:24 CEST 2009
-#  Fixed pod interpreter complaints
-#  Added -square -tri -sidelength options.
-#  changed documentation
-#  changed a "die" to just an exit at line 641
-#  Fixed several other bugs. Eg, in is_power_2
-#  Fixed pdf output
-#  Added a bunch of things that would take too much work to list
-#  and is not worth the trouble
-# Nov 15 2009, version 0.15. More refined calculation of height for superscript.
-# 0.16 Feb 25 2010
-#  * set ColorMapLo default to 0.2.
-#  * add viewerscale feature
-# 0.17
-#  * added -nosameunits feature
-#  * fixed some small bugs
-#  * improved docs
-#  * added tab completion
-#  * fixed portrait to landscape and back bug
-#  * set some fonts
-#  * strip some trailing zeros in postscript
-#  * changed dot to x in sci notation
-#  * correctly detect if gv processs is killed
-# TODO
-# *  add ability to write tick labels with numbers multiplied by powers
-# of ten, so that the power of ten can be put into the label
-# * also ability to to sci notation on the tick labels.
-# * lots of code cleaning: eg uses routines to check values (not 'xpdf' everywhere, etc.)
-# * saving and restoring not complete
-# * number of labels on key should be selected, not the skip value
-# * completion with show, set, etc. needs improvment (remove useless completions
-#  etc.
-# * optionally doing the /pd postscript routine in perl might make rendering to pdf faster
-# * send commands to xpdf, such as 'raise' upon plotting
 
 =begin comment
 
@@ -124,7 +81,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.27 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.28 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -266,7 +223,7 @@ When starting hexdens from the command line boolean options
 are unset by prefixing the option name with 'no'.  For
 example: C<set cmgray title 'title of plot'>, sets the title
 and sets grayscale mode.  On the command line C<-nokey>
-supresses drawing the color key, while in interactive mode
+suppresses drawing the color key, while in interactive mode
 this is done with C<unset key>.  The leading '-' can be
 omitted in interactive mode (except when needed for
 disambiguations). For example C<set xmin 0> to set the lower
@@ -341,7 +298,7 @@ it will be loaded automatically.
 =item B<textdoc>
 
 Print this entire user documentation as plain text. Using B<man> or B<html> if possible
-preferrable.
+preferable.
 
 =item B<listcolors>, B<listsymbols>, B<listfonts>, B<findcolors>
 
@@ -392,7 +349,7 @@ shell. For example:
  hexdens> set title 'Plot number $x'
  hexdens> pl 'sq1.dat'
 
-Note that the value of C<$x> is interplotated into the title string. (In perl
+Note that the value of C<$x> is interpolated into the title string. (In perl
 single quotes do not cause interpolation, but here they do.)
 
 If a line begins with C<!> the remainder will be passed to the
@@ -410,14 +367,14 @@ entering commands to display possible completions.
 All these editing features are part of the
 perl 'Readline' packages and may vary with or be missing
 from your perl installation. Full support is offered by the
-perl interface to gnu readine (Named something like
+perl interface to gnu readline (Named something like
 libterm-readline-gnu-perl) is available in linux
 distributions.)
 
 =head2 Data file format
 
 An attempt is made to detect one of the two supported data file formats automatically
-(but this behavior can be disabled or overidden. See
+(but this behavior can be disabled or overridden. See
 B<-autodata> and  B<-grided>.)
 In the standard format, the input data file must have lines of the form
 
@@ -580,7 +537,7 @@ can be generated using B<-ex> I<n>. For instance C<hexdens -ex 2>
 creates the second example plot. You can see the example plot
 immediately if you use C<hexdens -display -ex 2>.
 
-Using C<hexdens -demo>, produces all the examples sequentially and launhces the viewer to view them,
+Using C<hexdens -demo>, produces all the examples sequentially and launches the viewer to view them,
 prompting the user after each plot. C<hexdens -demo N> instead pauses for N seconds between example
 plots.
 
@@ -659,7 +616,7 @@ B<-textdoc>
 print documentation as plain text to standard output.
 
 B<-poddoc>
-write the documentation in pod format to the file README.pod
+write the documentation in pod format to the file DOC.pod
 
 B<-pdfdoc>
 print documentation as a pdf file via latex. You must have latex and
@@ -670,7 +627,7 @@ write parameter startup file template to the file .hexdens
 This template can be edited. If present, it will be read before
 processing command line arguments. Currently only works from command
 line; not in interactive mode. See also the  B<save> command, which
-is a newer method to store preferred paramter values in a file.
+is a newer method to store preferred parameter values in a file.
 The option B<-paramfile> differs from B<save> in that the former
 writes a copy of the default parameters, whereas the latter writes the
 current state of the options.
@@ -685,7 +642,7 @@ B<-square>
 coordinates, not hexagons. By default this uses the B<-nosameunits>
 option. But for a data file with a nearest neighbor of the first point
 absent in one of the x or y directions, setting B<-sameunits> will be
-sucessful as long as a nearest neighbor is present in one direction.
+successful as long as a nearest neighbor is present in one direction.
 
 B<-tri>
 assume a triangular lattice, I<ie> the data is plotted by drawing
@@ -740,8 +697,8 @@ shade for the lattice lines if drawn
 
 B<-xmin>,  B<-xmax,-ymin,-ymax>  I<FLOAT>
 set boundaries of plot area, overriding automatic boundaries.  If
-I<FLOAT> is ommitted, then the corresponding boundary is once again
-set automatically.  If these are set interactivly, you must reread the
+I<FLOAT> is omitted, then the corresponding boundary is once again
+set automatically.  If these are set interactively, you must reread the
 file with the "replot" command in order for them to take effect. (Or
 use B<read> and then B<plot>.)
 
@@ -818,11 +775,11 @@ B<-title> I<'The Title'>
 plot title drawn above frame.
 
 B<-titleyoffset> I<FRAC>
-Fractional part of frame height by which title is separtated from
+Fractional part of frame height by which title is separated from
 frame. Ie, use this to move the title up and down.
 
 B<-titlexoffset> I<FRAC>
-Fractional part of plot width by which title is separtated from
+Fractional part of plot width by which title is separated from
 frame. Ie, use this to move the title left and right.
 
 B<-xlabel> I<'the x label'>
@@ -882,7 +839,7 @@ is omitted. A few aliases to latex symbol names are given.
 
 B<-key>  B<-nokey>
 draw the color key. The color key shows the numerical value
-correpsonding to colors on the plot. Default is set.
+corresponding to colors on the plot. Default is set.
 
 B<-keynbars>  I<NUM>
 (default 33) the number of bars (that is the number of different colors) to draw in the color key.
@@ -918,7 +875,7 @@ B<-keydigits> I<DIGITS>
 (default 2) Number of digits to write in mantissa in key labels.
 
 B<-ticklabeloffset>
-changes distance of tick from frabme
+changes distance of tick from frame
 
 B<-ticksshiftouter> B<-noticksshiftouter>
 (default unset) Offset the outermost ticks slightly to make them more visible
@@ -1007,7 +964,7 @@ command also can set the input filename.
 B<-display> B<-nodisplay>
 Launch external viewer if possible (ghostview by default). The command to launch
 the viewer is given by the C<$GvExe> and C<$GvOpts> parameters.
-If unset, theen suppress launching viewer, even in interactive mode.
+If unset, then suppress launching viewer, even in interactive mode.
 
 B<-plotwidth> I<PLOTWIDTH>  (default 12)
 the width of the plotted data area in centimeters. If the plot
@@ -1046,7 +1003,7 @@ key are not rendered correctly by ipe unless the B<-latexnumbers> option is also
 set. The pdftoipe program does not try to recenter the resulting image. You may have
 to do something like
 C<set xlabel ' \white .................\black  $e^{x^2}$'>, to put a series of invisible
-dots to acheive centering. Or try the option B<-xlabelxoffset>. Backslashes in
+dots to achieve centering. Or try the option B<-xlabelxoffset>. Backslashes in
 latex code must be escaped with a backslash. Ie. C<$\\frac{1}{2}$>
 
 B<-latexnumbers>
@@ -1082,7 +1039,7 @@ B<-autodata> B<-noautodata>
 (default is set) Attempt to detect the data file format. A line with three columns of
 data is interpreted as "x y val". A line with two columns of data is interpreted
 as "x y 1.0". A line with more than three numbers on a line is assumed to be
-on a grid ('grided') If B<-grided> is set, then this detection is overriden even
+on a grid ('grided') If B<-grided> is set, then this detection is overridden even
 if B<-autodata> is set. For instance, if the data is intended to be on a grid that is
 three data points wide (rather uncommon), each line will be misinterpreted
 as "x y val".
@@ -1133,8 +1090,8 @@ package must be installed in order for readline support
 be enabled. This makes the interactive mode much more friendly.
 There are two different perl readline modules.
 Command line completion in interactive mode is only supported if
-the perl gnu readline interfaces is avaialable. This will be in
-in a package named something like I<libterm-readline-gnu-perl>.
+the perl gnu readline interface is available. This will be in
+a package named something like I<libterm-readline-gnu-perl>.
 
 The program I<ipe> is necessary for the B<-latexrun> option to process latex
 text.
@@ -1717,7 +1674,7 @@ sub Shell::quote_complex_interactive_command_args {
 #=====================================================================================#
 #  SECTION                                                                            #
 #                                                                                     #
-#  Declare our varables in Hexdens pacakge                                            #
+#  Declare our variables in Hexdens package                                           #
 #                                                                                     #
 #                                                                                     #
 #=====================================================================================#
@@ -1970,7 +1927,7 @@ $NumberPoly=FALSE;
 $NumberPolyDig = 3;
 # use sci. notation for abs(exponent) greater than this
 $NumberPolySciLim = 2;
-# set to zero to supress printing values equal to zero
+# set to zero to suppress printing values equal to zero
 $NumberPolyZero = FALSE;
 # gray level for numbers (0=black, 1=white)
 $NumberPolyGray = 0;
@@ -2142,7 +2099,7 @@ $ExponentScale   = 0.75; # scale down size of displayed exponent
 # whether to put bounding box in a ps file. For eps and
 # pdf $WriteBBox is ignored and a bbox is always needed.
 # The bbox is produced by ghostscript.
-# This is ignored if you choos $PSFormat = 'eps' or 'pdf'
+# This is ignored if you choose $PSFormat = 'eps' or 'pdf'
 $WriteBBox = FALSE;
 
 # Command Name of PostScript interpreter
@@ -2333,11 +2290,6 @@ sub hwarn {
 sub ourwhich {
     my ($com) = @_;
     return File::Which::which($com) if $HaveWhich;
-#    if ($HaveWhich) {
-#        my $path = which($com);
-##        return FALSE unless defined $path;
-#        return $path;
-#    }
     # If no HaveWhich and MsWin, this will give nonsense.
     my $path = `which $com`;
     return undef if $path eq '';
@@ -2382,7 +2334,7 @@ EOSHH
 
    # some of these are not used interactively. Others are not used interactively
    # via 'set' but are promoted to 'commands' in the hash %ComActs.
-   # These can be used interactively, but dont show up in completion lists
+   # These can be used interactively, but don't show up in completion lists
    # and so forth for 'show' and 'set' since they have no vars associated with
    # them. So this list is actually misnamed.
 
@@ -2455,7 +2407,7 @@ EOSHH
     # to good enough as is.
     # Have a structure here that has option names as keys,
     # eg axis , explim. The structure says: whether a noaxis command
-    # should be contstructed. which variables are affected, what their
+    # should be constructed. which variables are affected, what their
     # data type is, etc. a help string. possibly call backs.
     # Whether this option should showup in 'set' completion list, etc.
     # The list of variables can be extracted from
@@ -2843,7 +2795,7 @@ EOSHH
 #
 # There is a bug that causes last help item before trihelp command stop
 # to be formatted incorrectly. This does not occur if we convert pod fragments
-# to text at the end in a loop, rather whan while reading the file.
+# to text at the end in a loop, rather than while reading the file.
 # Mysterious, I don't know why it fixes the bug.
 #
 # Note that there is code in this sub that explicitly treats certain
@@ -3227,7 +3179,7 @@ EOSHH
                             eval $setst;
                         }
                         elsif ( exists $h->{OPTVAL} ) {    # set variable
-                             # actually, font name, viewer namem, etc could be handled
+                             # actually, font name, viewer name, etc could be handled
                              # through check val
                             if ( exists $h->{SETSUB} ) {    # handled specially
                                 &{ $h->{SETSUB} }( $opth->{$key} );
@@ -3322,7 +3274,7 @@ EOSHH
             show_man_page();
         }
         if ( exists $h->{poddoc} ) {
-            verbosesys "perldoc -u $ScriptName > ./README.pod";
+            verbosesys "perldoc -u $ScriptName > ./DOC.pod";
             iexit(0);
         }
         if ( exists $h->{mandoc} ) {
@@ -3609,7 +3561,7 @@ sub change_ps_suffix {
 
 
 # string to redirect stderr to stdout.
-# Apparantly perl always invokes a bourne shell, so this works.
+# Apparently perl always invokes a bourne shell, so this works.
 our $Getstderr = ' 2>&1 1>/dev/null';
 
 # $Xlo,$Xhi,$Ylo,$Yhi are limits of data set, computed
@@ -3728,7 +3680,7 @@ sub initialize {
 }
 
 # don't need GD, its just an example
-# Nothing usefule here now. Not a good way to check
+# Nothing useful here now. Not a good way to check
 # for readline
 sub check_if_software_is_installed {
  eval 'require Term::ReadLine';
@@ -3739,9 +3691,9 @@ sub check_if_software_is_installed {
  }
 }
 
-# set_polygon_params() Some parametes set by the user
+# set_polygon_params() Some parameters set by the user
 # just select a postscript procedure. Do this here.
-# The strings that are set here are poscript commands or procedures.
+# The strings that are set here are postscript commands or procedures.
 sub set_polygon_params {
     if ( $ColorMap eq 'hue' ) {
         $SetDensityColor = " $Saturation $Brightness sethsbcolor";
@@ -3816,7 +3768,7 @@ sub set_polygon_params {
  read_data():
   input: $file  --  string containing data file name.
   output:  These are not returned, but are set in read_data.
-        @Xs, @Ys @V -- arrays contianing triplets of numbers from each
+        @Xs, @Ys @V -- arrays containing triplets of numbers from each
                        line of data file.
         $max_v,$min_v,$Xlo,$Xhi,$Ylo,$Yhi -- max and mins of x,y,v calculate
                     as data file is read.
@@ -3966,43 +3918,6 @@ sub process_data_file_line_find_empty_lines {
         verbose(
             sprintf( "Read %d,%d,%d.", scalar(@Xs), scalar(@Ys), scalar(@V) ) );
     }
-
-    # sub read_data_inner_single_col {
-    #     my ($file) = @_;    # data filename
-    #     my ( $i, $j, $k ) = ( 0, 0, 0 );
-    #     my @nums;           # temp storage for line of numbers.
-    #     @Xs = @Ys = @V = ();
-    #     #    my $lastn=0;
-    #     open INH, "<$file" or herror "Can't open '$file' for reading.";
-    #     my $first_data = FALSE;
-    #     while (<INH>) {
-    #         if ( /^\s*$/ ) {
-    #             if ( $first_data == FALSE  )  {
-    #                 while ( <INH> ) {
-    #                     last unless /^\s*$/;
-    #                 }
-    #             }
-    #             else {
-    #                 $j++;
-    #             }
-    #         }
-    #         @nums = process_data_file_line($_);
-    #         next unless @nums > 0;
-    #         for ( $i = 0 ; $i < @nums ; $i++ ) {
-    #             $Xs[$k] = $i;
-    #             $Ys[$k] = $j;
-    #             $V[$k]  = $nums[$i];
-    #             if ( not defined $V[$k] or $V[$k] eq '' ) {
-    #                 die "$k: not defined";
-    #             }
-    #             $k++;
-    #         }
-    #         $j++;
-    #     }
-    #     close(INH);
-    #     verbose(
-    #         sprintf( "Read %d,%d,%d", scalar(@Xs), scalar(@Ys), scalar(@V) ) );
-    # }
 
     sub detect_data_file_format  {
 	my ($file) = @_;    # data filename
@@ -4199,11 +4114,6 @@ sub process_data_file_line_find_empty_lines {
         $DXhi = $Xmax if defined $Xmax;
         $DYhi = $Ymax if defined $Ymax;
 
-        #    $Xlo = $DXlo; remove this stuff soon. just for testing
-        #    $Xhi = $DXhi;
-        #    $Ylo = $DYlo;
-        #    $Yhi = $DYhi;
-
         set_window_coordinates();
         $HaveData = TRUE;
         verbose "Finished reading data.";
@@ -4310,7 +4220,7 @@ sub process_data_file_line_find_empty_lines {
         return ( $x - $ColorMapLo ) / ( $ColorMapHi - $ColorMapLo );
     }
 
-    # apparantly not used
+    # apparently not used
     sub norm_log {
         my ( $max_b, $i );
         verbose "Norming and taking log of data.";
@@ -4911,7 +4821,7 @@ EOBATCH1
     }
     print "\n "
       . ( $total - $good )
-      . " failed,  $good/$total tests sucessful\n"
+      . " failed,  $good/$total tests successful\n"
       unless $generate == TRUE;
     exit(0);
 }
@@ -5263,7 +5173,7 @@ sub draw_marks {
 #*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
 {
 
-    # these fonts should be organized better. put in hashses with families
+    # these fonts should be organized better. put in hashes with families
     my $topstring;
     my $mainfont           = "Mainfont";
     my $italicfont         = "Italicfont";
@@ -5633,7 +5543,7 @@ sub draw_marks {
     }
 
     # set the four standard fonts from the list above.
-    # Ths OptionArg thing is useless. The args are acutally passed
+    # This OptionArg thing is useless. The args are actually passed
     sub choose_font_names {
         my ($name) = @_;
         my @names = sort keys %FontList;
@@ -6295,7 +6205,7 @@ sub get_kdialog_openfilename {
     1;
 
    # use this at some point to set $Hue,$Saturation, $Brightness from
-   # Xll color names. but hsv and hsb are not the sme thing. might be a problem.
+   # Xll color names. but hsv and hsb are not the same thing. might be a problem.
     sub rgbToHsv {
 
        # The procedure below converts an RGB value to HSB.  It takes red, green,
@@ -6345,7 +6255,7 @@ sub get_kdialog_openfilename {
         return $topstring;
     }
 
-    # apparantly take a string with escape codes and return  a list
+    # apparently take a string with escape codes and return  a list
     # of text with hash keys representing the escape codes.
     sub parse_text_string {
         my $string     = shift;
@@ -6729,10 +6639,10 @@ sub prepare_ps_file {
 
 The eps file is altered in the same way that epstopdf alters it:
 The bounding box info is used to translate the plot so that one
-corner is at 0,0. The bounding box is then rewrittend accordingly
+corner is at 0,0. The bounding box is then rewritten accordingly
 and
    <</PageSize [x y]>> setpagedevice line
-is added to be exactly the size of the bounding box. But this line doesnt
+is added to be exactly the size of the bounding box. But this line doesn't
 seem to be useful. In converting the eps to pdf, the gs arguments -dDEVICEWIDTHPOINTS
 (and height) are essential.
 
@@ -7592,7 +7502,7 @@ axis end points.
                     The value can also be 'fit' in which case the axis end
                     point is set equal to the corresponding data_low/data_high
                     value.
-        tick_interval: Can be 'auto' or a positve number specifying the length
+        tick_interval: Can be 'auto' or a positive number specifying the length
                     of the tick interval, or a negative integer specifying the
                     number of tick intervals.
 

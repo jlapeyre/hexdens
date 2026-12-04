@@ -1,0 +1,112 @@
+# Changelog
+
+Entries before 0.28 were rebuilt from git history (some of it squashed from
+older bzr and tarball versions) and from notes that used to be in the script
+header. Dates are when the change was made, where known.
+
+## 0.28 (2026-12-04)
+
+Repository cleanup. Plotting behavior is unchanged.
+
+* Add a `LICENSE` file (GPL version 2; hexdens is GPL-2-or-later).
+* Add this changelog.
+* `-poddoc` and `clean.sh` now write `DOC.pod` (the doc was moved there from `README.pod` in 0.25).
+* Ignore generated `.ps` and `.eps` files in git.
+* Move old change notes and to-do items out of the script header into
+  `CHANGELOG.md` and `TODO`.
+* Remove abandoned commented-out code.
+* Fix spelling and grammar in the documentation and comments.
+* Expand the README.
+
+## 0.27 (2018-09-10)
+
+* Two-column data: lines of the form `x y` are read as `x y 1.0`.
+* Hue, saturation and brightness can be set to 0.
+
+## 0.26 (2018-09-10)
+
+* Allow setting `cmlo` (ColorMapLo) to 0.
+* Spelling fixes.
+
+## 0.25 (2018-09-10)
+
+* Move the full documentation to `DOC.pod`, and make the README shorter.
+* Fix an empty output file name.
+* Spelling fixes.
+
+## 0.24 (2018-09-10)
+
+* Add the `-poddoc` switch.
+* Fix wrong output file name.
+* Add `example_images/`.
+* Remove trailing whitespace; update copyright.
+
+## 0.22 (2014-06-16)
+
+* Much better support for finding and using helper programs automatically.
+  `File::Which` is loaded only if available.
+* Error and warning improvements; many pod formatting fixes.
+* Fix some bugs with viewing (bugs remain, especially with gv).
+* Rename command `viewer` to `startviewer` (it clashed with the `viewer` variable).
+
+## 0.21 (2014-06-15)
+
+* Rename from `tridens` back to `hexdens`.
+* Add `holdview` option: when set, the same viewer is used for each plot.
+* Catch interrupt during the examples slideshow; allow going backwards in it.
+* Fix formatting of some online help.
+* Put the version in the EPS `%%Creator` line.
+* Allow `quit` as well as `exit`, and `?` for `help`.
+* Fix a bug preventing the pdf doc from building.
+* Add `clean.sh`. Document more options.
+
+## 0.19 (2011-05)
+
+* Type checking of option values (float, int, string, ...).
+* Filename completion in interactive mode; command completion built from option handlers.
+* Interactive help extracted from the pod doc.
+* Options to control ticks and frame; fix axis drawing.
+* Fixes to batch mode and readline history.
+* `latexrun` now requires escaped backslashes in LaTeX code.
+
+## 0.18 (2011-05-06)
+
+* Add `latexnumbers`: write numbers as LaTeX expressions for processing by
+  another program, such as ipe.
+
+## 0.17 (2011-05-04)
+
+* Add `-nosameunits`.
+* Tab completion.
+* Fix switching between portrait and landscape.
+* Set some fonts; strip trailing zeros in PostScript; use `x` instead of a dot in scientific notation.
+* Correctly detect when the gv process is killed.
+* Small bug fixes; improved docs.
+
+## 0.16 (2010-02-25)
+
+* Set ColorMapLo default to 0.2.
+* Add `viewerscale`.
+
+## 0.15 (2009-11)
+
+* Large number of changes; the code doubles in size. Program renamed to `tridens`.
+* Add `-square`, `-tri` and `-sidelength` options.
+* Fix pdf output, `is_power_2`, pod complaints and other bugs.
+* More refined calculation of superscript height.
+
+## 0.10 (2003--2004)
+
+* Compute the tile side length automatically from the data.
+* Option to print numerical values in tiles.
+* Clean up temporary ps file when writing eps or pdf.
+* Verbose diagnostics (sum of data).
+
+## 0.05 (2003-10-02)
+
+* Grayscale or color.
+* html doc option; title option.
+
+## 0.01 (2003-09-26)
+
+* First version.

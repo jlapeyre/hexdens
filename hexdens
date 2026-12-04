@@ -1683,7 +1683,7 @@ our (
     $RotateYLabel, $Title,        $TitleYOffset,  $TitleXOffset,
     $LBound,       $HBound,       $TickInterval,  $NumberOfSides,
     $AutoLength,   $LengthOfSide, $XLengthOfSide, $YLengthOfSide,
-    $SameUnits,    $Rotation,     $Rotation2,     $PSFormat,
+    $SameUnits,    $Rotation,     $PSFormat,
     $BoundingBoxPad, $TTickDraw,              $BTickDraw,       $LTickDraw, $RTickDraw,
     $FrameDraw,
     $PolyBorder,     $TriHexDraw,         $LatticeGray, $NumberPoly,
@@ -1870,9 +1870,6 @@ $Rotation = '0';
 # if -nosameunits is set.
 #$XLengthOfSide =  $LengthOfSide;
 #$YLengthOfSide =  $LengthOfSide;
-
-# This is used for triangles. Currently broken.
-$Rotation2 = '0';
 
 # Whether to make ps, eps or pdf file.
 # use  'ps', 'pdf', or 'eps'.
@@ -2309,7 +2306,6 @@ EOSHH
         'pdfdoc',       'textdoc',       'version'
     );
 
-    # removed because broken: 'hex'
     # these are used both interactively and on the command line
     # Put these in some order ?
     @Optlist_setable = (
@@ -3327,12 +3323,6 @@ EOSHH
             print $st;
             iexit(0);
         }
-        if ( exists $h->{hex} ) {    # this is broken
-            $NumberOfSides = 3;
-            $LengthOfSide = 1.7 unless exists $h->{sidelength};
-            $Rotation     = '30';
-            $Rotation2    = '210';
-        }
         if ( exists $h->{ex} ) {
             $ExampleNumber = $h->{ex};
         }
@@ -3641,7 +3631,6 @@ sub density_color_com {
 # Procedure that draws one polygon (or circle).
 sub polygon_path_proc {
     return 'hexpoly'      if $NumberOfSides == 6;
-    return 'trianglepoly' if $NumberOfSides == 3;
     return 'squarepoly'   if $NumberOfSides == 4;
     return 'circlepoly'   if $NumberOfSides == 0;
     die "Only polygons with 3,4, or 6 sides are supported.";
@@ -4016,7 +4005,7 @@ sub process_data_file_line {
                     ( $side, $xside, $yside ) = ( $xmin_dist, $xmin_dist, $ymin_dist );
                 }
             }
-            elsif ( $NumberOfSides == 6 or $NumberOfSides == 3 ) {
+            elsif ( $NumberOfSides == 6 ) {
                 $side = sqrt($min_dist) / sqrt(3);
             }
             elsif ( $NumberOfSides == 0 ) {
@@ -6539,7 +6528,6 @@ $landscape_com
 /ypolysidelength $ylengthofside def
 % how much to rotate polygons
 /polyrotation $Rotation def
-/polyrotationtwo $Rotation2 def
 % choose which polygon to draw
 /whichpoly {
      $polygon_path
@@ -6693,21 +6681,6 @@ $font_declarations_com
     $trihex_com
 } def
 
-/pdr {
-    /pcy exch def
-    /pcx exch def
-    gsave
-    newpath
-    pcx pcy moveto % move to center of poly
-    polysidelength polysidelength  scale
-    polyrotationtwo rotate
-    whichpoly  % add poly sides to path
-    closepath
-    polypaint
-    grestore
-    $trihex_com
-} def
-
 /pdnsci {
   /polycy exch def
   /polycx exch def
@@ -6846,12 +6819,6 @@ $font_declarations_com
    grestore
 } def
 
-
-/trianglepoly {
-    0 1 st div rmoveto
-    .5 //sst neg  rlineto
-    -1 0 rlineto
-} bind def
 
 /squarepoly { % stack empty i guess
     .5 .5 rmoveto
@@ -7774,30 +7741,30 @@ our $TODO;
 my $Script = File::Spec->rel2abs($Hexdens::ScriptName);
 
 my %ExampleMD5 = (
-     1 => 'bdcd96e977ce18b5ae8a418c11db9cd3',
-     2 => '62be9275467817c91faed09e8d33cc9d',
-     3 => 'b9015281113fa2ee38e8b7d5a5dc7934',
-     4 => 'c7f292db2d57a076834e720bdd6cb4e6',
-     5 => '092d4ccdfdaa7589a5436314fcc55e85',
-     6 => '85e47397c6a1d8c44451f7761d1dba6f',
-     7 => 'da5a7b9e14b23fcaa14cafedcc80972a',
-     8 => 'f9198a657b5a77e1c6affee3ba67cb2d',
-     9 => '87fdf7d12fcfc63b8a7d5a3aa4861718',
-    10 => '60af890a6680c4a26731b0733a045460',
-    11 => '8f49b6954f88c3a9c4887ac9a8a93679',
-    12 => 'c1e68f594d1600ad1cc10d46659cc681',
-    13 => '531176d3d48c2fd2682712c7b6bdba66',
-    14 => '4f1edc7e2bd91a05013e7e1962b3c7d8',
-    15 => '9769ee959f1f030735c0e66c45227c9b',
-    16 => '4d49ff5ae81df2c3c8c47a5ba35f70b2',
-    17 => 'd1fbb9a7c207d85e27e7e9c16a903305',
-    18 => '91e700bcc21d0c281600a039ab943c25',
-    19 => '1ded93a1c1f3a150f94791eb68cc071c',
-    20 => 'ea5dac7ad99145c9efe0847eaf2007fd',
-    21 => 'd9bab8e98ae9d8bbff08842c696d179a',
-    22 => '4bd6895faa5d349e8c7fb3101f2e49eb',
-    23 => '3b60f02dc15585f60f9592d8e48fea16',
-    24 => 'aae12416fe858e51fdb2d45ee10dbd5d',
+     1 => '3392d0380f4cc6918944055e49b6c082',
+     2 => '8cb733daedd1b26773f8e9275b5a915f',
+     3 => 'd867fc76cff3712fbbb1be5727baf124',
+     4 => '8cd16fbed5d5e868ca9c8a700199e486',
+     5 => '9588749cae0ca2465c21bc00871114d3',
+     6 => 'e04ca4dca66df45f4f24611f18479418',
+     7 => '135e461c4efff6921203c264f0144d62',
+     8 => '477985d3f53101bc7ad71a7a5ce7f719',
+     9 => '062cc4725b1a45a7d4fa6afe7f67dd11',
+    10 => 'd33752c5e403a117f1a1d4b08a8ad41b',
+    11 => '7737e031d405d0b8118b4b6133588550',
+    12 => '2a1c546b260335cfe292dcd4c33601ab',
+    13 => '59de268257df86da030c0bc5890ffde8',
+    14 => '4c1fb332a3847b040f8d6b5b1de85bf4',
+    15 => '3bc8674bac6be0c71b391863257dc8d5',
+    16 => 'cfa50ada2e6c7fc919e81c94347b458e',
+    17 => '1aec2cace3cd5b239946dd2139f92f68',
+    18 => '54a28b30f001a2a3586dfab7c377fb80',
+    19 => 'b1b87ea5546c47906cc595c0653a56d2',
+    20 => 'bf9f9aaa59d449733d84c30df2cdf3bf',
+    21 => '49bd671ac36c65012d7119afa9d4bc12',
+    22 => '1d44ff970d135fb9161f23348c1db4c1',
+    23 => 'bd00bf90b4a33bf4ba30abdcc11c02ac',
+    24 => 'c3cbd635d0f6f0c7b0bdd3d53ce8e94e',
 );
 
 #-------------------------------------------------------------------------------------

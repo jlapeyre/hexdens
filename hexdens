@@ -3852,7 +3852,7 @@ sub process_data_file_line {
     # This does the actual reading
     sub read_data_inner_grid {
         my ($file) = @_;    # data filename
-        my ( $i, $j, $k ) = ( 0, 0, 0 );
+        my ( $j, $k ) = ( 0, 0 );
         my @nums;           # temp storage for line of numbers.
         @Xs = @Ys = @V = ();
 
@@ -3861,7 +3861,7 @@ sub process_data_file_line {
         while (<$INH>) {
 	    @nums = process_data_file_line($_);
 	    next unless @nums > 0;
-            for ( $i = 0 ; $i < @nums ; $i++ ) {
+            for my $i ( 0 .. $#nums ) {
                 $Xs[$k] = $i;
                 $Ys[$k] = $j;
                 $V[$k]  = $nums[$i];
@@ -3928,7 +3928,6 @@ sub process_data_file_line {
             return undef;
         }
         $Infile = $file; # this is assbackwards, but needed for interactive mode
-        my $i   = 0;
         my $sum = 0;
         $max_v = undef;
         $min_v = undef;
@@ -3981,7 +3980,7 @@ sub process_data_file_line {
 	data_file_nv_set(scalar(@V));
         # Measure the distances from the first point to its nearest
         # neighbors, used by tile_sizes().
-        for ( $i = 0 ; $i < @Xs ; $i++ ) {
+        for my $i ( 0 .. $#Xs ) {
             if ( $i != 0 ) {
                 $dist =
                   ( $Xs[0] - $Xs[$i] ) * ( $Xs[0] - $Xs[$i] ) +
@@ -4122,14 +4121,13 @@ sub process_data_file_line {
     }
 
     sub norm_linear {
-        my ($i);
 
         #    print "max $max_v, min $min_v\n";
         if ( $max_v == $min_v ) {
             herror( "Zero range in data values!");
 	    return FALSE;
         }
-        for ( $i = 0 ; $i < @Xs ; $i++ ) {
+        for my $i ( 0 .. $#Xs ) {
             $b[$i] = ( $V[$i] - $min_v ) / ( $max_v - $min_v );
             $nlin[$i] = $b[$i];
             #	printf("%e\n", $nlin[$i]);
@@ -4144,9 +4142,8 @@ sub process_data_file_line {
 
     sub norm_power {
         my $power = shift;
-        my $i;
         norm_linear();
-        for ( $i = 0 ; $i < @Xs ; $i++ ) {
+        for my $i ( 0 .. $#Xs ) {
             $b[$i] = $b[$i]**$power;
         }
 	return TRUE;
@@ -4161,9 +4158,8 @@ sub process_data_file_line {
     # 0 to 1 . This is linear map of data into hue range
     # in case we only want some of the color range.
     sub all_scale_transform {
-        my $i;
         verbose "Doing linear color transform.";
-        for ( $i = 0 ; $i < @Xs ; $i++ ) {
+        for my $i ( 0 .. $#Xs ) {
             $b[$i] = scale_transform( $b[$i] );
         }
     }
@@ -4199,11 +4195,10 @@ sub process_data_file_line {
 
    # write the postscript commands to draw the polygons covering the plot
     sub make_data_postscript {
-         my $i;
          my  $str = '';
          my  ( $x, $y );
 
-      for ( $i = 0 ; $i < @Xs ; $i++ ) {    # plot the data
+      for my $i ( 0 .. $#Xs ) {    # plot the data
 	  $x = $Xs[$i];
 	  $y = $Ys[$i];
 	  $x = data_to_window_transform_x($x);
@@ -4760,7 +4755,7 @@ sub pshexn {
 
 
 sub make_xticks {
-    my ( $i, $x );
+    my ($x);
     my $s = '';
     return $s unless $BTickDraw == TRUE || $TTickDraw == TRUE;
     my ( $lbound, $hbound ) = ( $LBound, $HBound );
@@ -4770,7 +4765,7 @@ sub make_xticks {
         \@MagicIntervals, \@Divisions );
     my @xticks;
 
-    for ( $i = 0 ; $i < @sxticks ; $i++ ) {
+    for my $i ( 0 .. $#sxticks ) {
         $xticks[$i] = data_to_window_transform_x( $sxticks[$i] );
     }
     my $nticks = scalar(@xticks);
@@ -4785,7 +4780,7 @@ sub make_xticks {
         $nticks--;
     }
     my ( $xpos, $xlpos, $xshow );
-    for ( $i = 0 ; $i < $nticks ; $i++ ) {
+    for my $i ( 0 .. $nticks - 1 ) {
         $xpos = $xlpos = $x = $xticks[$i];
         $xshow = $sxticks[$i];
 
@@ -4819,13 +4814,13 @@ sub make_xticks {
 }
 
 sub make_yticks {
-    my ( $i, $y, $ypos, $ylpos );
+    my ( $y, $ypos, $ylpos );
     my $s = '';
     return $s unless $LTickDraw == TRUE || $RTickDraw == TRUE;
     my @syticks = auto_ticks( $DYlo, $DYhi, $LBound, $HBound, $TickInterval,
         \@MagicIntervals, \@Divisions );
     my @yticks;
-    for ( $i = 0 ; $i < @syticks ; $i++ ) {
+    for my $i ( 0 .. $#syticks ) {
         $yticks[$i] = data_to_window_transform_y( $syticks[$i] );
     }
     my $nticks = scalar(@yticks);
@@ -4842,7 +4837,7 @@ sub make_yticks {
         $nticks--;
     }
     my $yshow;
-    for ( $i = 0 ; $i < $nticks ; $i++ ) {
+    for my $i ( 0 .. $nticks - 1 ) {
         $ypos = $ylpos = $y = $yticks[$i];
         $yshow = $syticks[$i];
 
@@ -4878,10 +4873,10 @@ sub make_yticks {
 sub make_key_color_boxes {
     my $s = '';
     my $set_color = density_color_com();
-    my ( $i, $val );
+    my ($val);
     my @kb = ( 0 .. $NumKeyBars );    # numerical value
     my @kc = ( 0 .. $NumKeyBars );    # color
-    for ( $i = 0 ; $i < $NumKeyBars ; $i++ ) {
+    for my $i ( 0 .. $NumKeyBars - 1 ) {
         $kc[$i] /= ( $NumKeyBars - 1 );
         $kc[$i] = scale_transform( $kc[$i] ) if $UseColTrans == TRUE;
         $kb[$i] /= $NumKeyBars - 1;
@@ -4893,7 +4888,7 @@ sub make_key_color_boxes {
         #	print "col $kc[$i], val $kb[$i]\n";
     }
     $s = "gsave\n";
-    for ( $i = 0 ; $i < $NumKeyBars ; $i++ ) {
+    for my $i ( 0 .. $NumKeyBars - 1 ) {
         $val = '';
 
         #        $val = sprintf("%.10e",$kb[$i]);
@@ -6081,10 +6076,9 @@ sub get_kdialog_openfilename {
     sub set_total_string_width {
         my @textpieces = @_;
         my $outst      = '';
-        my ($i);
         my $scriptstate = '-';    # normal level
         my $sc          = 0;
-        for ( $i = 0 ; $i < @textpieces ; $i++ ) {
+        for my $i ( 0 .. $#textpieces ) {
             if ( exists $textpieces[$i]->{FONT} ) {
                 $outst .=
                   get_font_name( $textpieces[$i]->{FONT}, $scriptstate )
@@ -6096,7 +6090,7 @@ sub get_kdialog_openfilename {
 
             }
         }
-        for ( $i = 0 ; $i < $sc - 1 ; $i++ ) { $outst .= ' add '; }
+        for my $i ( 0 .. $sc - 2 ) { $outst .= ' add '; }
         $outst .= " /totalstringwidth exch def\n";
         return $outst;
     }
@@ -6154,7 +6148,6 @@ sub get_kdialog_openfilename {
         unshift( @text, { FONT => 'rm' } );
         my $scriptstate = '-';
         my $curfont     = 'rm';
-        my $i;
         my $sc    = 0;
         my $outst = "gsave\n";
         $outst .= set_total_string_width(@text) . $posn;
@@ -6162,7 +6155,7 @@ sub get_kdialog_openfilename {
         $outst .= get_character_height( 'a', 'supshift' )
           ;    # to prevent error when user uses ^2 first
 
-        for ( $i = 0 ; $i < @text ; $i++ ) {
+        for my $i ( 0 .. $#text ) {
             if ( exists $text[$i]->{FONT} ) {
                 my $fullfont = get_font_name( $text[$i]->{FONT}, $scriptstate );
                 $outst .= "$fullfont setfont\n";
@@ -6461,7 +6454,7 @@ sub write_output {
         my ( $xwidth, $ywidth, $ox1, $oy1 );
 
         # loop over two items: bounding box and hires bounding box
-        for ( $i = 0 ; $i < 2 ; $i++ ) {  # add some padding to the bounding box
+        for my $i ( 0 .. 1 ) {  # add some padding to the bounding box
             my (@bnums) = split( /\s+/, $lines[$i] ); # bnums[0] is not a number
             $bnums[3] += $BoundingBoxPad;
             $bnums[4] += $BoundingBoxPad;
@@ -7488,7 +7481,7 @@ sub auto_interval {
     @magnitudes = @candidate_intervals;
 
     foreach (@magnitudes) { $_ = 10.0**floor( log10($_) ) }
-    for ( $i = 0 ; $i < @magnitudes ; $i++ ) {
+    for my $i ( 0 .. $#magnitudes ) {
         $mantissas[$i] = $candidate_intervals[$i] / $magnitudes[$i];
     }
 
@@ -7503,8 +7496,8 @@ sub auto_interval {
     # smallest differences:
     $min_difference = 1e6;    # mantissas are less than a million
     my $tmpdiff;
-    for ( $i = 0 ; $i < @mantissas ; $i++ ) {
-        for ( $j = 0 ; $j < @$magic_intervals ; $j++ ) {
+    for my $i ( 0 .. $#mantissas ) {
+        for my $j ( 0 .. $#$magic_intervals ) {
             $tmpdiff = abs( $$magic_intervals[$j] - $mantissas[$i] );
 
             #	    print "$tmpdiff\n";

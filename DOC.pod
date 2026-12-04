@@ -47,7 +47,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.34 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.35 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -562,8 +562,8 @@ I<FILE> is processed.
 
 =head2    Documentation:
 
-B<-h>
-print short(ish) help message.
+B<-h> B<-help> B<--help> B<-?>
+print short(ish) help message: the list of options.
 
 B<-man>
 view long documentation as unix man page. Broken on

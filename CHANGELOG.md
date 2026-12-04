@@ -4,6 +4,19 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.35 (2026-12-04)
+
+Performance and idiomatic Perl. Plots are unchanged.
+
+* The data file was read twice for each plot from the command line and for
+  `replot`; now once. A 160,000-point plot takes 1.1 s instead of 1.6 s.
+* `--help`, `-help` and `-?` print the help, like `-h`. They printed
+  "Unknown option" and started interactive mode.
+* Batch files are read, and temporary files removed, with Perl instead of
+  `cat` and `rm`.
+* Idiomatic Perl: range loops instead of C-style loops, calls without `&`,
+  lexical filehandles. Remove seven functions that were never called.
+
 ## 0.34 (2026-12-04)
 
 Settings are no longer changed by plotting. Example plots are unchanged.

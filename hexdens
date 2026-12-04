@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.34';
+our $VERSION = '0.35';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -76,7 +76,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.34 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.35 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -591,8 +591,8 @@ I<FILE> is processed.
 
 =head2    Documentation:
 
-B<-h>
-print short(ish) help message.
+B<-h> B<-help> B<--help> B<-?>
+print short(ish) help message: the list of options.
 
 B<-man>
 view long documentation as unix man page. Broken on
@@ -1290,10 +1290,10 @@ sub Shell::set_options {
         $st =~ s/\"/\\\"/g;    # escape the double quotes
         no warnings 'all';     # we handle user error
         if ( $InterpolateCmd == TRUE ) {
-            &Hexdens::verbose( "Evaluating input:" . "\$st1 = \"$st\"" )
+            Hexdens::verbose( "Evaluating input:" . "\$st1 = \"$st\"" )
               ;                # do interpolations
             $res = eval "\$st1 = \"$st\"";    # do interpolations
-            &Hexdens::verbose( "Evaluated input:'" . $res . "', $st1" );
+            Hexdens::verbose( "Evaluated input:'" . $res . "', $st1" );
         }
         else {
             $st1 = $st;
@@ -1309,7 +1309,7 @@ sub Shell::set_options {
             }
             return undef;
         }
-        &Hexdens::verbose( "parsing:'" . $st1 . "'" );
+        Hexdens::verbose( "parsing:'" . $st1 . "'" );
 
         #  warn "WARNING $@" if $@;
         $st1 = quote_complex_interactive_command_args($st1);
@@ -1318,7 +1318,7 @@ sub Shell::set_options {
             print STDERR "No argument supplied.\n";
             return;
         }
-        &Hexdens::verbose( "words: " . join( ":", @ARGV ) );
+        Hexdens::verbose( "words: " . join( ":", @ARGV ) );
         $ARGV[0] = '-' . $ARGV[0] unless $ARGV[0] =~ /^\-/;
         return undef unless GetOptions( \%h, @Hexdens::Optlist );
         if ( @ARGV > 0 ) {
@@ -1403,15 +1403,14 @@ sub Shell::command_completion_function {
 	    Hexdens::herror("No input file");
 	    return undef;
 	}
-	&Hexdens::read_data( Text::ParseWords::shellwords( $_[0] ) );
-	$_[0] =~ s/^\s*[\'\"]//;
-	$_[0] =~ s/[\'\"]\s*$//;
-	Hexdens::plot_or_replot( $_[0] );
+	my $ok = Hexdens::read_data( Text::ParseWords::shellwords( $_[0] ) );
+	return undef unless defined $ok;
+	Hexdens::plot_or_replot('');    # plot the data just read
 	return undef;
     },
     '!' => sub { my $s = `$_[0]`; chomp($s); $s },
     'fshow' =>
-        sub { &Hexdens::print_all_parameters( $_[0] ); return undef },
+        sub { Hexdens::print_all_parameters( $_[0] ); return undef },
     'gset' => sub {
 	my ($opt) = @_;
 	my ($arg,$h);
@@ -1423,7 +1422,7 @@ sub Shell::command_completion_function {
 		return;
 	    }
 	    if ( ref($h) ne 'ARRAY' and exists $h->{GUI} and  $h->{GUI} eq 'inputfile' ) {
-		    $arg = &Hexdens::get_kdialog_openfilename();
+		    $arg = Hexdens::get_kdialog_openfilename();
 	    }
 	    else {
 		print "Can't gset that option\n";
@@ -1437,23 +1436,23 @@ sub Shell::command_completion_function {
             return undef;
         },
         'read' => sub {
-            &Hexdens::read_data( Text::ParseWords::shellwords( $_[0] ) );
+            Hexdens::read_data( Text::ParseWords::shellwords( $_[0] ) );
             return undef;
         },
 	'data_info' => \&Hexdens::data_file_info_print,
 # undef outfile here so that subsequent plots recompute the outfilename based on input file
         'example' => sub {
             my $n =  $_[0];
-            &Hexdens::setup_example_plots();
-            if ( not defined $n or not &Hexdens::is_posint($n) or $n > $Hexdens::NumberOfExamplePlots ) {
-                &Hexdens::herror("example needs an example number between 1 and $Hexdens::NumberOfExamplePlots");
+            Hexdens::setup_example_plots();
+            if ( not defined $n or not Hexdens::is_posint($n) or $n > $Hexdens::NumberOfExamplePlots ) {
+                Hexdens::herror("example needs an example number between 1 and $Hexdens::NumberOfExamplePlots");
                 return;
             }
-            &Hexdens::do_example( $_[0], 1 );
+            Hexdens::do_example( $_[0], 1 );
         },
-        'man'  => sub { &Hexdens::show_man_page();  undef; },
-        'html' => sub { &Hexdens::show_html_page(); undef; },
-        'textdoc' => sub { &Hexdens::process_command_line_options({ textdoc => 1} ) },
+        'man'  => sub { Hexdens::show_man_page();  undef; },
+        'html' => sub { Hexdens::show_html_page(); undef; },
+        'textdoc' => sub { Hexdens::process_command_line_options({ textdoc => 1} ) },
         'demo' => sub {
             if (defined($_[0]) && $_[0] ne '' ) {
                  $Hexdens::DoAllExamples = $_[0];
@@ -1461,12 +1460,12 @@ sub Shell::command_completion_function {
             else {
                 $Hexdens::DoAllExamples = 0;
             }
-            &Hexdens::do_all_examples();
+            Hexdens::do_all_examples();
             undef;
         },
-        'h' => sub { &Hexdens::show_short_help(); undef; },
-        'save' => sub { &Hexdens::dump_parameters(@_); },
-        'load' => sub { &Hexdens::load_parameters(@_); },
+        'h' => sub { Hexdens::show_short_help(); undef; },
+        'save' => sub { Hexdens::dump_parameters(@_); },
+        'load' => sub { Hexdens::load_parameters(@_); },
     );
 
     # perl gnu readline is a miserably fucked up package.
@@ -1479,12 +1478,12 @@ sub Shell::command_completion_function {
 sub Shell::start_readline {
     $term = Term::ReadLine->new('hexdens');
     my $module_name = $term->ReadLine();
-    &Hexdens::verbosen("Using readline module: $module_name.");
+    Hexdens::verbosen("Using readline module: $module_name.");
     if ($module_name eq 'Term::ReadLine::Gnu') {
-        &Hexdens::verbose( "Command line completion enabled.");
+        Hexdens::verbose( "Command line completion enabled.");
     }
     else {
-        &Hexdens::verbose("No support for command line completion.");
+        Hexdens::verbose("No support for command line completion.");
     }
     $term->MinLine(3); # min linelength for history. my hack makes this useless
     eval '$term->read_history( ".history.hexdens", 0, 5000 )';
@@ -1522,7 +1521,7 @@ sub Shell::run_shell {
     $ComActs{help} = sub {
             my ($opt) = @_;
             if ( defined $opt ) {
-                $opt = &Hexdens::strip_spaces($opt);
+                $opt = Hexdens::strip_spaces($opt);
                 my $h = $Hexdens::OptHandlers{$opt};
                 $h = [$h] unless ref($h) eq 'ARRAY';
                 if ( exists  $Hexdens::HelpInteractive{$opt} ) {
@@ -1536,7 +1535,7 @@ sub Shell::run_shell {
                     $Text::Wrap::columns = $c - 20;    # works kinda
                                                        #	deb("columns $c");
                     print
-                       &Text::Wrap::wrap( '', '', $Hexdens::HelpInteractive{$opt} ) . "";
+                       Text::Wrap::wrap( '', '', $Hexdens::HelpInteractive{$opt} ) . "";
                     return undef;
                 }
             }
@@ -1572,13 +1571,19 @@ sub Shell::run_shell {
     for ( ; ; ) {
         if ( defined $Hexdens::BatchFile ) {
             if ( $Hexdens::BatchFile eq '-' ) {
-                @batch_lines = `cat`;
+                @batch_lines = <STDIN>;
             }
             elsif ( not -e $Hexdens::BatchFile ) {
-                &Hexdens::herror("Batch command file '$Hexdens::BatchFile' does not exist.");
+                Hexdens::herror("Batch command file '$Hexdens::BatchFile' does not exist.");
             }
             else {
-                @batch_lines = `cat \"$Hexdens::BatchFile\"`;
+                if ( open my $bfh, '<', $Hexdens::BatchFile ) {
+                    @batch_lines = <$bfh>;
+                    close($bfh);
+                }
+                else {
+                    Hexdens::herror("Can't read batch command file '$Hexdens::BatchFile': $!");
+                }
             }
             $Hexdens::BatchFile = undef;
         }
@@ -1606,7 +1611,7 @@ sub Shell::run_shell {
             $input = <STDIN>; # need the STDIN !
         }
         last unless defined $input;
-        $input = &Hexdens::strip_spaces($input);
+        $input = Hexdens::strip_spaces($input);
         my $tinp = $input;
         my $res;
         if ( $tinp =~ s/^\s*([\!\?])|((\w+)(\s+|$))// ) {
@@ -1620,7 +1625,7 @@ sub Shell::run_shell {
             else { $incom = $3; }
             foreach my $com (@coms) {
                 if ( $com =~ /^$incom/ ) {    # only need type first part of com
-                    $res   = &{ $ComActs{$com} }($tinp);
+                    $res   = $ComActs{$com}->($tinp);
                     $cflag = TRUE;
                     last;
                 }
@@ -2235,12 +2240,6 @@ sub Hexdens::deb {
     print "$s\n";
 }
 
-sub dosys {
-    my $s = shift;
-    print "$s\n";
-    system "$s\n";
-}
-
 # Note, examples call the script again, and $Verbose is zero
 sub verbose {
     my $mess = shift;
@@ -2332,7 +2331,7 @@ EOSHH
    # them. So this list is actually misnamed.
 
     @Optlist_non_interactive = (
-        'h',            'v',             'i',         'listcolors:i',
+        'h|help|?',     'v',             'i',         'listcolors:i',
         'findcolors:s', 'listsymbols:i', 'ex:i',      'listfonts',
         'man',          'mandoc',        'poddoc',     'htmldoc',   'html',
         'pdfdoc',       'textdoc',       'version'
@@ -3011,7 +3010,7 @@ EOSHH
 	else {
 	    $code = $CheckSubs{ $h->{CHK} };
 	}
-        $res  = &$code($val);
+        $res  = $code->($val);
         if ( not defined $res ) {
             herror(
                 $h->{VAR} . " must be " . $CheckNames{ $h->{CHK} } . "." );
@@ -3174,7 +3173,7 @@ EOSHH
                              # actually, font name, viewer name, etc could be handled
                              # through check val
                             if ( exists $h->{SETSUB} ) {    # handled specially
-                                &{ $h->{SETSUB} }( $opth->{$key} );
+                                $h->{SETSUB}->( $opth->{$key} );
                                 next;
                             }
                             my $oval = $opth->{$key};
@@ -3196,12 +3195,12 @@ EOSHH
                             eval $setst;
                         }
                         if ( exists $h->{POSTSUB} ) {
-                            &{ $h->{POSTSUB} }( $opth->{$key} );
+                            $h->{POSTSUB}->( $opth->{$key} );
                         }
                     }
                     else {    # showing: so return value
                         if ( exists $h->{SHOWSUB} ) {
-                            &{ $h->{SHOWSUB} };
+                            $h->{SHOWSUB}->();
                             next;
                         }
                         if ( exists $h->{VAL} or exists $h->{OPTVAL} )
@@ -3229,7 +3228,7 @@ EOSHH
                 else {
                     if ( $SettingOpts == TRUE ) {
                         if ( exists $h->{SETSUB} ) {
-                            &{ $h->{SETSUB} }( $opth->{$key} );
+                            $h->{SETSUB}->( $opth->{$key} );
                         }
                     }
                 }
@@ -3588,6 +3587,7 @@ sub show_short_help {
             print $_, "\n";
         }
     }
+    print "\nFull documentation: hexdens -man, -textdoc or -html. Interactive mode: hexdens -i\n";
     iexit(0);
 }
 
@@ -3608,7 +3608,7 @@ sub show_html_page {
     my $res = `pod2html --help 2>&1 `;
     if ( defined $res and $res =~ /Usage/ ) {
         verbosesys "pod2html --outfile=hexdens.html  $ScriptName ";
-        verbosesys "rm pod2htmd.tmp" if (-e 'pod2htmd.tmp');
+        unlink('pod2htmd.tmp');
         verbosesys "$Browser hexdens.html 2> /dev/null &";
         iexit(0);
     }
@@ -3826,7 +3826,7 @@ sub process_data_file_line {
             $i++;
         }
         close($INH);
-        verbose("Read " . ( $#Xs + 1 ) . " data points.");
+        verbose( "Read " . scalar(@Xs) . " data points." );
         return 1;
     }
 
@@ -3845,14 +3845,14 @@ sub process_data_file_line {
             $i++;
         }
         close($INH);
-        verbose("Read " . ( $#Xs + 1 ) . " data points.");
+        verbose( "Read " . scalar(@Xs) . " data points." );
         return 1;
     }
 
     # This does the actual reading
     sub read_data_inner_grid {
         my ($file) = @_;    # data filename
-        my ( $i, $j, $k ) = ( 0, 0, 0 );
+        my ( $j, $k ) = ( 0, 0 );
         my @nums;           # temp storage for line of numbers.
         @Xs = @Ys = @V = ();
 
@@ -3861,7 +3861,7 @@ sub process_data_file_line {
         while (<$INH>) {
 	    @nums = process_data_file_line($_);
 	    next unless @nums > 0;
-            for ( $i = 0 ; $i < @nums ; $i++ ) {
+            for my $i ( 0 .. $#nums ) {
                 $Xs[$k] = $i;
                 $Ys[$k] = $j;
                 $V[$k]  = $nums[$i];
@@ -3928,7 +3928,6 @@ sub process_data_file_line {
             return undef;
         }
         $Infile = $file; # this is assbackwards, but needed for interactive mode
-        my $i   = 0;
         my $sum = 0;
         $max_v = undef;
         $min_v = undef;
@@ -3981,7 +3980,7 @@ sub process_data_file_line {
 	data_file_nv_set(scalar(@V));
         # Measure the distances from the first point to its nearest
         # neighbors, used by tile_sizes().
-        for ( $i = 0 ; $i < @Xs ; $i++ ) {
+        for my $i ( 0 .. $#Xs ) {
             if ( $i != 0 ) {
                 $dist =
                   ( $Xs[0] - $Xs[$i] ) * ( $Xs[0] - $Xs[$i] ) +
@@ -4122,14 +4121,13 @@ sub process_data_file_line {
     }
 
     sub norm_linear {
-        my ($i);
 
         #    print "max $max_v, min $min_v\n";
         if ( $max_v == $min_v ) {
             herror( "Zero range in data values!");
 	    return FALSE;
         }
-        for ( $i = 0 ; $i < @Xs ; $i++ ) {
+        for my $i ( 0 .. $#Xs ) {
             $b[$i] = ( $V[$i] - $min_v ) / ( $max_v - $min_v );
             $nlin[$i] = $b[$i];
             #	printf("%e\n", $nlin[$i]);
@@ -4144,9 +4142,8 @@ sub process_data_file_line {
 
     sub norm_power {
         my $power = shift;
-        my $i;
         norm_linear();
-        for ( $i = 0 ; $i < @Xs ; $i++ ) {
+        for my $i ( 0 .. $#Xs ) {
             $b[$i] = $b[$i]**$power;
         }
 	return TRUE;
@@ -4161,9 +4158,8 @@ sub process_data_file_line {
     # 0 to 1 . This is linear map of data into hue range
     # in case we only want some of the color range.
     sub all_scale_transform {
-        my $i;
         verbose "Doing linear color transform.";
-        for ( $i = 0 ; $i < @Xs ; $i++ ) {
+        for my $i ( 0 .. $#Xs ) {
             $b[$i] = scale_transform( $b[$i] );
         }
     }
@@ -4176,25 +4172,6 @@ sub process_data_file_line {
     sub inv_scale_transform {
         my $x = shift;
         return ( $x - $ColorMapLo ) / ( $ColorMapHi - $ColorMapLo );
-    }
-
-    # apparently not used
-    sub norm_log {
-        my ( $max_b, $i );
-        verbose "Norming and taking log of data.";
-        for ( $i = 0 ; $i < @Xs ; $i++ ) {
-            $b[$i] = $V[$i] / $max_v;    # normalize
-            $b[$i] = -log( $b[$i] );
-            $max_b = $b[$i] if not defined $max_b;
-
-            #	$min_b = $b[$i] if not defined $min_b;
-            $max_b = $b[$i] if $b[$i] > $max_b;
-
-            #	$min_b = $b[$i] if $b[$i] < $min_b;
-        }
-        for ( $i = 0 ; $i < @Xs ; $i++ ) {
-            $b[$i] /= $max_b;
-        }
     }
 
     #  limits for first space  x1,x2
@@ -4218,18 +4195,10 @@ sub process_data_file_line {
 
    # write the postscript commands to draw the polygons covering the plot
     sub make_data_postscript {
-         my $i;
          my  $str = '';
          my  ( $x, $y );
 
-      #    if ($NumberOfSides == 3) { broken now
-      #         for ($i=0;$i<@Xs;$i++) { # plot the data
-      #	   if ($i % 2 == 0){  $str .= pshex( $Xs[$i] ,  $Ys[$i], $b[$i]  );}
-      #	   else {  $str .= pshex_rot_180( $Xs[$i] ,  $Ys[$i], $b[$i]  );}
-      #       }
-      #       return $str;
-      #   }
-      for ( $i = 0 ; $i < @Xs ; $i++ ) {    # plot the data
+      for my $i ( 0 .. $#Xs ) {    # plot the data
 	  $x = $Xs[$i];
 	  $y = $Ys[$i];
 	  $x = data_to_window_transform_x($x);
@@ -4421,7 +4390,7 @@ sub do_example {
     if ( not -e $name ) {    # write the data file if it is not there
         verbose "Writing example data $name.";
         my $exdat = $example_data{$name};
-        &{ $exdat->{DATFUNC} }( $exdat->{RANGE}, $exdat->{FUNC}, $name );
+        $exdat->{DATFUNC}->( $exdat->{RANGE}, $exdat->{FUNC}, $name );
     }
     if ( $PSFormat eq 'ps' )
     {    # copy the psformat given on the command line that runs this example
@@ -4454,7 +4423,7 @@ sub make_square_data {
     for ( $y = $y1 ; $y <= $y2 ; $y += $yinc ) {
         $i = 0;
         for ( $x = $x1 ; $x <= $x2 ; $x += $xinc ) {
-            $v->[$i]->[$j] = &$func( $x, $y );
+            $v->[$i]->[$j] = $func->( $x, $y );
             $i++;
         }
         $j++;
@@ -4476,7 +4445,7 @@ sub make_triangular_data {
         $xs = 1 - $xs;                          # flip 0, 1
         $ii = 0;
         for ( $i = $i1 ; $i <= $i2 ; $i++ ) {
-            $v->[$ii]->[$jj] = &$func( $i * $s + $xs * $s / 2, $j * $ys );
+            $v->[$ii]->[$jj] = $func->( $i * $s + $xs * $s / 2, $j * $ys );
             $ii++;
         }
         $jj++;
@@ -4504,7 +4473,7 @@ sub make_hexagonal_data {
             $xs2 = 1 - $xs2;                    # flip 0, 1
             $x = $xpos - $xs * (.5);
             $v->[$ii]->[$jj] =
-              &$func( $i * $s * ( $xs + 1 ) + $xs * $s / 2, $j * $ys );
+              $func->( $i * $s * ( $xs + 1 ) + $xs * $s / 2, $j * $ys );
             $xpos += $s * ( $xs2 + 1 );
             $ii++;
         }
@@ -4523,7 +4492,7 @@ sub print_hexagonal_data {
     my $xpos;
     my $ys = $s * sqrt(3) / 2;
     $jj = 0;
-    open EXH, ">$outfile"
+    open my $EXH, '>', $outfile
       or die "Unable to open the file '$outfile' for writing";
 
     for ( $j = $j1 ; $j <= $j2 ; $j++ ) {
@@ -4536,13 +4505,13 @@ sub print_hexagonal_data {
             #	    $x = $xpos + ($ys*1/2);
             $x = $xpos - $xs * (.5);
             $y = $j * $ys;
-            printf EXH "%e %e %e\n", $x, $y, $v->[$ii]->[$jj];
+            printf $EXH "%e %e %e\n", $x, $y, $v->[$ii]->[$jj];
             $xpos += $s * ( $xs2 + 1 );
             $ii++;
         }
         $jj++;
     }
-    close(EXH);
+    close($EXH);
 }
 
 sub print_triangular_data {
@@ -4756,14 +4725,6 @@ sub pshex {
     return $string;
 }
 
-# This draws the polygon. square, triangle, hexagon
-sub pshex_rot_180 {
-    my ( $cx, $cy, $g ) = @_;
-    my $string;
-    $string = sprintf( "%f %.4e %.4e pdr\n", $g, $cx, $cy );
-    return $string;
-}
-
 sub pshexn {
     my ( $cx, $cy, $g, $V ) = @_;
     my $n = $NumberPolyDig;
@@ -4794,7 +4755,7 @@ sub pshexn {
 
 
 sub make_xticks {
-    my ( $i, $x );
+    my ($x);
     my $s = '';
     return $s unless $BTickDraw == TRUE || $TTickDraw == TRUE;
     my ( $lbound, $hbound ) = ( $LBound, $HBound );
@@ -4804,7 +4765,7 @@ sub make_xticks {
         \@MagicIntervals, \@Divisions );
     my @xticks;
 
-    for ( $i = 0 ; $i < @sxticks ; $i++ ) {
+    for my $i ( 0 .. $#sxticks ) {
         $xticks[$i] = data_to_window_transform_x( $sxticks[$i] );
     }
     my $nticks = scalar(@xticks);
@@ -4819,7 +4780,7 @@ sub make_xticks {
         $nticks--;
     }
     my ( $xpos, $xlpos, $xshow );
-    for ( $i = 0 ; $i < $nticks ; $i++ ) {
+    for my $i ( 0 .. $nticks - 1 ) {
         $xpos = $xlpos = $x = $xticks[$i];
         $xshow = $sxticks[$i];
 
@@ -4853,13 +4814,13 @@ sub make_xticks {
 }
 
 sub make_yticks {
-    my ( $i, $y, $ypos, $ylpos );
+    my ( $y, $ypos, $ylpos );
     my $s = '';
     return $s unless $LTickDraw == TRUE || $RTickDraw == TRUE;
     my @syticks = auto_ticks( $DYlo, $DYhi, $LBound, $HBound, $TickInterval,
         \@MagicIntervals, \@Divisions );
     my @yticks;
-    for ( $i = 0 ; $i < @syticks ; $i++ ) {
+    for my $i ( 0 .. $#syticks ) {
         $yticks[$i] = data_to_window_transform_y( $syticks[$i] );
     }
     my $nticks = scalar(@yticks);
@@ -4876,7 +4837,7 @@ sub make_yticks {
         $nticks--;
     }
     my $yshow;
-    for ( $i = 0 ; $i < $nticks ; $i++ ) {
+    for my $i ( 0 .. $nticks - 1 ) {
         $ypos = $ylpos = $y = $yticks[$i];
         $yshow = $syticks[$i];
 
@@ -4912,10 +4873,10 @@ sub make_yticks {
 sub make_key_color_boxes {
     my $s = '';
     my $set_color = density_color_com();
-    my ( $i, $val );
+    my ($val);
     my @kb = ( 0 .. $NumKeyBars );    # numerical value
     my @kc = ( 0 .. $NumKeyBars );    # color
-    for ( $i = 0 ; $i < $NumKeyBars ; $i++ ) {
+    for my $i ( 0 .. $NumKeyBars - 1 ) {
         $kc[$i] /= ( $NumKeyBars - 1 );
         $kc[$i] = scale_transform( $kc[$i] ) if $UseColTrans == TRUE;
         $kb[$i] /= $NumKeyBars - 1;
@@ -4927,7 +4888,7 @@ sub make_key_color_boxes {
         #	print "col $kc[$i], val $kb[$i]\n";
     }
     $s = "gsave\n";
-    for ( $i = 0 ; $i < $NumKeyBars ; $i++ ) {
+    for my $i ( 0 .. $NumKeyBars - 1 ) {
         $val = '';
 
         #        $val = sprintf("%.10e",$kb[$i]);
@@ -5997,26 +5958,6 @@ EOCOLORS
         }
     }  #end sub setup_rgb_codes {
 
-sub hextorgb_decimal {
-    my ($hcode) = @_;
-    chomp($hcode);
-    $hcode =~ /\#(..)(..)(..)/;
-    my @cols = ($1,$2,$3);
-    foreach (@cols) {
-	$_ =  hex($_);
-	$_ /= 255;
-    }
-    return (@cols);
-}
-
-sub get_kdialog_color {
-    my $hex_color = `kdialog --getcolor`;
-    return undef unless defined $hex_color and $hex_color ne '';
-    my @cols = hextorgb_decimal($hex_color);
-    my $res =  join(' ',@cols);
-    return $res;
-}
-
 # bashism !!
 sub get_kdialog_openfilename {
     my $file = `kdialog --getopenfilename . 2> /dev/null`;
@@ -6135,10 +6076,9 @@ sub get_kdialog_openfilename {
     sub set_total_string_width {
         my @textpieces = @_;
         my $outst      = '';
-        my ($i);
         my $scriptstate = '-';    # normal level
         my $sc          = 0;
-        for ( $i = 0 ; $i < @textpieces ; $i++ ) {
+        for my $i ( 0 .. $#textpieces ) {
             if ( exists $textpieces[$i]->{FONT} ) {
                 $outst .=
                   get_font_name( $textpieces[$i]->{FONT}, $scriptstate )
@@ -6150,20 +6090,12 @@ sub get_kdialog_openfilename {
 
             }
         }
-        for ( $i = 0 ; $i < $sc - 1 ; $i++ ) { $outst .= ' add '; }
+        for my $i ( 0 .. $sc - 2 ) { $outst .= ' add '; }
         $outst .= " /totalstringwidth exch def\n";
         return $outst;
     }
 
     sub print_centeredx {
-        my ( $y, $x, $text ) = @_;
-        print_mult_font_text( $y, $x,
-            "$x totalstringwidth -2 div add $y moveto\n", $text );
-    }
-
-    # not currently used
-    # use paper coordinates (inches)
-    sub print_centeredx_new {
         my ( $y, $x, $text ) = @_;
         print_mult_font_text( $y, $x,
             "$x totalstringwidth -2 div add $y moveto\n", $text );
@@ -6216,7 +6148,6 @@ sub get_kdialog_openfilename {
         unshift( @text, { FONT => 'rm' } );
         my $scriptstate = '-';
         my $curfont     = 'rm';
-        my $i;
         my $sc    = 0;
         my $outst = "gsave\n";
         $outst .= set_total_string_width(@text) . $posn;
@@ -6224,7 +6155,7 @@ sub get_kdialog_openfilename {
         $outst .= get_character_height( 'a', 'supshift' )
           ;    # to prevent error when user uses ^2 first
 
-        for ( $i = 0 ; $i < @text ; $i++ ) {
+        for my $i ( 0 .. $#text ) {
             if ( exists $text[$i]->{FONT} ) {
                 my $fullfont = get_font_name( $text[$i]->{FONT}, $scriptstate );
                 $outst .= "$fullfont setfont\n";
@@ -6305,13 +6236,6 @@ sub get_kdialog_openfilename {
         }
         $outst .= "grestore\n";
         return $outst;
-    }
-
-    # not used
-    sub print_underline {
-        my ( $y, $Xlo, $Xhi ) = @_;
-        return
-" gsave .2 1 1 sethsbcolor $Xlo $y moveto $Xhi $y lineto stroke grestore\n";
     }
 
 }    # end context for routines for showing text in mixed fonts
@@ -6530,7 +6454,7 @@ sub write_output {
         my ( $xwidth, $ywidth, $ox1, $oy1 );
 
         # loop over two items: bounding box and hires bounding box
-        for ( $i = 0 ; $i < 2 ; $i++ ) {  # add some padding to the bounding box
+        for my $i ( 0 .. 1 ) {  # add some padding to the bounding box
             my (@bnums) = split( /\s+/, $lines[$i] ); # bnums[0] is not a number
             $bnums[3] += $BoundingBoxPad;
             $bnums[4] += $BoundingBoxPad;
@@ -6626,7 +6550,7 @@ WHITEEOL
         verbose "Writing plain PostScript file $outfile.";
         print_ps_file( $outfile, $header );
     }
-    verbosesys "rm -f \"$files->{ps}" . ".tmp\"";
+    unlink("$files->{ps}.tmp");
     $LastOutfile = $outfile;
 
     # end of program
@@ -7557,7 +7481,7 @@ sub auto_interval {
     @magnitudes = @candidate_intervals;
 
     foreach (@magnitudes) { $_ = 10.0**floor( log10($_) ) }
-    for ( $i = 0 ; $i < @magnitudes ; $i++ ) {
+    for my $i ( 0 .. $#magnitudes ) {
         $mantissas[$i] = $candidate_intervals[$i] / $magnitudes[$i];
     }
 
@@ -7572,8 +7496,8 @@ sub auto_interval {
     # smallest differences:
     $min_difference = 1e6;    # mantissas are less than a million
     my $tmpdiff;
-    for ( $i = 0 ; $i < @mantissas ; $i++ ) {
-        for ( $j = 0 ; $j < @$magic_intervals ; $j++ ) {
+    for my $i ( 0 .. $#mantissas ) {
+        for my $j ( 0 .. $#$magic_intervals ) {
             $tmpdiff = abs( $$magic_intervals[$j] - $mantissas[$i] );
 
             #	    print "$tmpdiff\n";
@@ -7923,11 +7847,9 @@ sub plot_or_replot {
 }
 
 sub process_command_line_files {
-    foreach $Infile (@ARGV) {
-        verbose("Processing file $Infile.");
-        $HaveData = FALSE;
-        read_data($Infile);
-        plot_or_replot($Infile);
+    foreach my $file (@ARGV) {
+        verbose("Processing file $file.");
+        plot_or_replot($file);    # reads the data
     }
 }
 
@@ -8149,7 +8071,6 @@ sub test_math_and_color {
     is_approx( [ Hexdens::rgbToHsv( 0, 255, 0 ) ],   [ 0.333334, 1, 1 ], 'rgbToHsv green' );
     is_approx( [ Hexdens::rgbToHsv( 0, 0, 0 ) ],     [ 0, 0, 0 ],        'rgbToHsv black' );
     is_approx( [ Hexdens::rgbToHsv( 255, 255, 255 ) ], [ 0, 0, 255 / 255 ], 'rgbToHsv white' );
-    is_approx( [ Hexdens::hextorgb_decimal("#ff0080\n") ], [ 1, 0, 128 / 255 ], 'hextorgb_decimal' );
     check_function( 'tick_intervals',
         [ [ 0, 1, 5 ],   [0.25] ],
         [ [ 0, 100, 5 ], [25] ],
@@ -8198,9 +8119,21 @@ sub test_command_line {
     ( $st, $out, $err ) = run_hexdens( $dir, '-h' );
     like( $out, qr/^Usage: hexdens/, '-h starts with usage' );
     like( $out, qr/-generatetest/, '-h lists options' );
+    for my $opt ( '--help', '-help', "'-?'" ) {
+        ( $st, $out, $err ) = run_hexdens( $dir, $opt );
+        like( $out, qr/^Usage: hexdens/, "$opt prints help" );
+        is( $err, '', "$opt: no error" );
+    }
 
     ( $st, $out, $err ) = run_hexdens( $dir, '-ps', 'nosuchfile.dat' );
     like( $err, qr/does not exist/, 'missing data file is reported' );
+
+    run_hexdens( $dir, '-ps', '-ex', 3 );    # writes tr1.dat
+    ( $st, $out, $err ) = run_hexdens( $dir, '-v', '-ps', '-tri', 'tr1.dat' );
+    is( scalar( () = "$out$err" =~ /^Read \d+ data points/mg ), 1, 'data file is read once' );
+    spew( "$dir/b", "set ps\nset nodisplay\nset tri\nreplot tr1.dat\nexit\n" );
+    ( $st, $out, $err ) = run_hexdens( $dir, '-v', '-batch', 'b' );
+    is( scalar( () = "$out$err" =~ /^Read \d+ data points/mg ), 1, 'replot reads the data file once' );
 }
 
 sub test_data_formats {

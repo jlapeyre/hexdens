@@ -1,17 +1,5 @@
 * pdf doc made from latex is ugly.
 
-* automatically select viewer program and workable settings
-  depending on what is installed. Currently, no xpdf simple 
-  causes an error and it is not clear how to get gv to work.
-
-* also it seems gv with examples is broken. gv tries to open
-  the wrong file, and other problems. Other bugs when switching
-  between gv and xpdf.
-
-* XpdfExe, GvExe should be set to '' by default, in which case,
-  which, etc. is used to find them. But they can be specified to
-  override the automatic setting.
-
 * add ability to write tick labels with numbers multiplied by powers
   of ten, so that the power of ten can be put into the label.
   Also the ability to use scientific notation on the tick labels.

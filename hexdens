@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.32';
+our $VERSION = '0.33';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -76,7 +76,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.32 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.33 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -960,8 +960,11 @@ input filenames. This is intended for interactive use. But the B<plot>
 command also can set the input filename.
 
 B<-display> B<-nodisplay>
-Launch external viewer if possible (ghostview by default). The command to launch
-the viewer is given by the C<$GvExe> and C<$GvOpts> parameters.
+Show plots in an external viewer, chosen with B<-viewer> (xpdf by default). The
+viewer programs are found automatically, or given by the C<$XpdfExe> and C<$GvExe>
+parameters, with options C<$XpdfOpts> and C<$GvOpts>. With xpdf, plots are shown
+in one window (or a new window for each plot if B<holdview> is unset). With gv, a
+replotted file is reloaded and a new file is opened in a new gv.
 If unset, then suppress launching viewer, even in interactive mode.
 
 B<-plotwidth> I<PLOTWIDTH>  (default 12)
@@ -1430,8 +1433,7 @@ sub Shell::command_completion_function {
         'set'    => sub { set_options( { SET   => 1 }, @_ ) },
         'unset'  => sub { set_options( { UNSET => 1 }, @_ ) },
         'startviewer' => sub {
-            $Hexdens::ViewerStarted = FALSE;
-            Hexdens::check_viewer();
+            Hexdens::show_plot( $Hexdens::LastOutfile, 1 );
             return undef;
         },
         'read' => sub {
@@ -1447,7 +1449,7 @@ sub Shell::command_completion_function {
                 &Hexdens::herror("example needs an example number between 1 and $Hexdens::NumberOfExamplePlots");
                 return;
             }
-            &Hexdens::do_example($_[0], 'view');
+            &Hexdens::do_example( $_[0], 1 );
         },
         'man'  => sub { &Hexdens::show_man_page();  undef; },
         'html' => sub { &Hexdens::show_html_page(); undef; },
@@ -1738,7 +1740,7 @@ our (
     $ViewerScaleOpt,               $ViewerScale,
     $PostScriptInterpreterOptions, $FontPath,
     $Display,                      $HaveData,
-    $ViewerStarted,                $ViewerPid,
+    $ViewerPid,
     $Pi,                           $E,
     @Optlist,                      @OptlistShow,
     @Optlist_non_interactive,      @Optlist_setable,
@@ -2351,7 +2353,7 @@ EOSHH
         'xlabelxoffset=f', 'ylabelxoffset=f', 'xlabelyoffset=f',
         'ylabelyoffset=f',
         'explim=i', 'keydigits=i',
-	'viewerpid=i', 'viewer:s', 'readline!',
+	'viewer:s', 'readline!',
 	'fontscale=f',
         'display!', 'batch=s',     'grided!',  'autodata!',
         'demo:i',     'outfile=s', 'infile=s',  'keylabelskip=i', 'key!',
@@ -2667,7 +2669,6 @@ EOSHH
         ],
         autodata =>
 	      { VAR => 'DetectDataFormat' , VAL => 1, VALTYPE => 'bool' },
-        viewerpid => { VAR => 'ViewerPid', OPTVAL => 1 },
         font      => {
             VAR     => 'Font',
             OPTVAL  => 1,
@@ -4410,7 +4411,7 @@ sub do_example {
     $n--;
     my $e       = $example_plots[$n];
     my $name    = $e->{FILE};
-    my $outbase = $e->{OUT};
+    my $outbase = defined $eoutfile ? $eoutfile : $e->{OUT};
     my $args    = $e->{ARGS};
     if ( not -e $name ) {    # write the data file if it is not there
         verbose "Writing example data $name.";
@@ -4430,23 +4431,13 @@ sub do_example {
         $args    .= ' -pdf ';
         $outbase .= ".pdf";
     }
-    # need to send viewer pid to new instance of hexdens
-    $outbase = $eoutfile if defined $eoutfile;
-    $ViewerPid = $$ if $Viewer eq 'xpdf' and not defined $ViewerPid;
-    $ViewerPid++ unless $HoldView == TRUE;
-    $args .= " -viewerpid $ViewerPid " if defined $ViewerPid;
-    $args .= " -viewer $Viewer ";
-    my $dis = '';
-    $dis = ' -dis ' if $Display == TRUE;
-    my $com = "$ScriptName $dis $args -outfile $outbase $name";
+    # The child process only writes the plot; this process shows it.
+    my $com = "$ScriptName -nodisplay $args -outfile $outbase $name";
     print "$com\n";
     verbosesys $com;
     $LastOutfile = $outbase;
     print "ex " . ( $n + 1 ) . ": plot file $LastOutfile\n";
-    if ( defined $view and $view eq 'view' ) {
-        check_viewer();
-        $ViewerStarted = undef;
-    }
+    show_plot($LastOutfile) if $view;
 }
 
 sub make_square_data {
@@ -6551,7 +6542,6 @@ sub write_output {
                     $PlotWidth *= 0.9;
                     my $new_header = prepare_ps_file();
                     write_output( $new_header, $files );
-                    check_viewer();
                     return undef;
                 }
                 $bnums[1] = 0;
@@ -6632,7 +6622,6 @@ WHITEEOL
     }
     verbosesys "rm -f \"$files->{ps}" . ".tmp\"";
     $LastOutfile = $outfile;
-    signal_viewer($outfile);
 
     # end of program
 }
@@ -7771,12 +7760,66 @@ sub make_viewer_opts {
     return $opts;
 }
 
-sub launch_viewer {
-    my ($args) = @_;
-    return if $Viewer eq 'xpdf';
-    if ( not defined $args ) {
+# Viewers. Only the main hexdens process shows plots; example plots are
+# written by child hexdens processes, which never start viewers.
+#
+# xpdf: each plot is sent to an xpdf remote server named with $XpdfServerId
+#   ('%pid' in $XpdfOpts). xpdf opens a window for it, or reuses the
+#   server's window. If holdview is unset, each plot gets a new server,
+#   so a new window.
+# gv: $ViewerPid is the gv process and $ViewerFile the file it shows.
+#   If that gv is still running on the same file, it is told to reload
+#   (SIGHUP). Otherwise a new gv is started; if holdview is set, the old
+#   one is closed.
+our ( $XpdfServerId, $XpdfServerCount, $ViewerFile ) = ( undef, 0, undef );
+
+# Show plot file $file if display is on. If $new is true, start a new
+# viewer even if one is showing the file (command startviewer).
+sub show_plot {
+    my ( $file, $new ) = @_;
+    return unless defined $Display and $Display == TRUE;
+    if ( not defined $file ) {
         herror("No output file to view.");
-        return ();
+        return;
+    }
+    if    ( $Viewer eq 'xpdf' ) { show_plot_xpdf( $file, $new ) }
+    elsif ( $Viewer eq 'gv' )   { show_plot_gv( $file, $new ) }
+    else { hwarn("No usable viewer (xpdf or gv) found. Not showing '$file'.") }
+}
+
+sub show_plot_xpdf {
+    my ( $file, $new ) = @_;
+    if ( not defined $XpdfServerId or $HoldView == FALSE or $new ) {
+        $XpdfServerId = $$ . ( $XpdfServerCount++ ? "-$XpdfServerCount" : '' );
+    }
+    my $viewercmd = "$XpdfExe $XpdfOpts";
+    $viewercmd =~ s/\%pid/$XpdfServerId/;
+    verbosesys("$viewercmd \"$file\" &");
+}
+
+sub gv_is_running {
+    return defined $ViewerPid && kill( 0, $ViewerPid );
+}
+
+sub show_plot_gv {
+    my ( $file, $new ) = @_;
+    if ( gv_is_running() and not $new and defined $ViewerFile and $ViewerFile eq $file ) {
+        verbose "Telling gv (pid $ViewerPid) to reload.";
+        kill( 'HUP', $ViewerPid );
+        return;
+    }
+    if ( gv_is_running() and $HoldView == TRUE ) {
+        verbose "Closing gv (pid $ViewerPid).";
+        kill( 'TERM', $ViewerPid );
+    }
+    launch_gv($file);
+}
+
+sub launch_gv {
+    my ($file) = @_;
+    if ( not $GvExe ) {
+        hwarn("Can't find the viewer gv. Not showing '$file'.");
+        return;
     }
     use POSIX 'WNOHANG';
 
@@ -7786,57 +7829,21 @@ sub launch_viewer {
     $SIG{CHLD} = sub {
         while ( waitpid( -1, WNOHANG ) > 0 ) { }
     };
-
-   #    $SIG{CHLD} = 'IGNORE'; # prevent killed viewer proc from being 'defunct'
     my $pid = fork();
     die "unable to fork: $!" unless defined($pid);
     my $opts = make_viewer_opts();
     if ( !$pid ) {    # child
-
-        #	setsid or die "Can't start a new session: $!"; # does nothing.
-        exec("$GvExe $GvOpts $opts \"$args\"");    # no &, else we get pid of shell
+        exec("$GvExe $GvOpts $opts \"$file\"");    # no &, else we get pid of shell
         die "unable to exec: $!";
     }
-    $ViewerPid = $pid;
+    $ViewerPid  = $pid;
+    $ViewerFile = $file;
     verbose "launched viewer: got pid $ViewerPid.";
-}
-
-sub signal_viewer {
-    my ($args) = @_;
-    return unless defined $Display and $Display == TRUE;
-#    deb "Viewer $Hexdens::Viewer";
-    if ( $Viewer eq 'xpdf' ) {
-        my $opts = make_viewer_opts();
-        my $viewercmd = $XpdfExe . ' ' . $XpdfOpts;
-        my $script_pid = $$;
-# following line does not work. Need to force this to use the same xpdf
-# if desired.
-        $ViewerPid++ if defined $ViewerPid and $HoldView == FALSE;
-        $script_pid = $ViewerPid if defined $ViewerPid;
-        $viewercmd =~ s/\%pid/$script_pid/;
-        deb "running $viewercmd $opts \"$args\" &";
-        verbosesys("$viewercmd $opts \"$args\" &");
-        $ViewerPid = $script_pid unless defined $ViewerPid;
-        return;
-    }
-    else {
-        if ( defined $ViewerPid ) {
-            my $exists =
-              kill( 0, $ViewerPid );    # check if viewer killed somehow.
-            return unless $exists;
-            verbose "signaling viewer: kill -1 $ViewerPid.";
-            verbosesys "kill -1 $ViewerPid";
-        }
-    }
 }
 
 sub do_examples {
     setup_example_plots();
-    do_example( $ExampleNumber, 'noview' );
-    if ( defined $Display and $Display == TRUE ) {
-        verbose "$GvExe $GvOpts $LastOutfile.";
-        launch_viewer($LastOutfile);
-    }
+    do_example( $ExampleNumber, 1 );
 }
 
 sub do_all_examples {
@@ -7851,10 +7858,9 @@ sub do_all_examples {
     $SIG{INT} = sub { $stop = TRUE; };
     for ( $i = 1 ; $i < $n + 1 ; $i++ ) {
         last if $stop == TRUE;
-        do_example( $i, 0, 'allexampleout' );
+        do_example( $i, 1, 'allexampleout' );
         last if $stop == TRUE;
 	verbose "Wrote example $i.";
-        if ( $i == 1 ) { launch_viewer('allexampleout'); }
         last if $stop == TRUE;
         if ( $DoAllExamples == FALSE ) {
             print "example $i/$n: hit enter (or 'q' to quit, or 'b' to go back)\n";
@@ -7866,26 +7872,6 @@ sub do_all_examples {
         else { sleep $DoAllExamples; }
     }
     $SIG{INT} = undef;
-}
-
-sub check_viewer {
-    return if $Viewer eq 'xpdf';    # this should be checked in a func.
-    if ( defined $Display and $Display == TRUE ) {
-#        print "'$ViewerPid' '$ViewerStarted'\n";
-        if ( $HoldView == TRUE and
-            defined $ViewerPid
-            and ( defined $ViewerStarted
-                or ( defined $ViewerStarted and $ViewerStarted == FALSE ) )
-          )
-        {
-            my $exists =
-              kill( 0, $ViewerPid );    # check if viewer killed somehow.
-            verbose "Checking if viewer already exists: result $exists.\n";
-            return if $exists;
-        }
-        launch_viewer($LastOutfile);
-        $ViewerStarted = TRUE;
-    }
 }
 
 # This is just a sort of test. only used here.
@@ -7925,7 +7911,7 @@ sub plot_or_replot {
     my $files  = output_file_names($outfilebase);
     my $header = prepare_ps_file();
     write_output( $header, $files );
-    check_viewer();
+    show_plot($LastOutfile);
     return undef;
 }
 
@@ -8369,6 +8355,63 @@ sub test_outfile_suffix {
     like( slurp("$d/three.dat.ps") // '', qr/^drawkey$/m, 'key drawn for three-column data after two-column data' );
 }
 
+# Viewers, using fake xpdf and gv programs that log how they are called.
+# The fake gv stays running for a few seconds and logs reload signals.
+sub test_viewers {
+    my $dir = tempdir( CLEANUP => 1 );
+    my $log = "$dir/viewer.log";
+    spew( "$dir/fakexpdf", <<"EOF1" );
+#!$^X
+open my \$f, '>>', '$log'; print \$f "xpdf \@ARGV\\n";
+EOF1
+    spew( "$dir/fakegv", <<"EOF2" );
+#!$^X
+sub logit { open my \$f, '>>', '$log'; print \$f "\@_\\n"; close \$f }
+\$SIG{HUP}  = sub { logit('gv reload') };
+\$SIG{TERM} = sub { exit };
+open my \$p, '>>', '$dir/gv.pids'; print \$p "\$\$\\n"; close \$p;
+logit("gv start \@ARGV");
+select( undef, undef, undef, 0.1 ) for 1 .. 50;
+EOF2
+    chmod 0755, "$dir/fakexpdf", "$dir/fakegv";
+    run_hexdens( $dir, '-ps', '-ex', 3 );    # writes tr1.dat
+    my $view = sub {
+        my ( $coms, @args ) = @_;
+        unlink $log;
+        spew( "$dir/.hexdens", "\$XpdfExe = '$dir/fakexpdf';\n\$GvExe = '$dir/fakegv';\n" );
+        spew( "$dir/b", "set display\nset tri\n${coms}exit\n" );
+        my ( $st, $out, $err ) = run_hexdens( $dir, @args ? @args : ( '-batch', 'b' ) );
+        select( undef, undef, undef, 0.5 );    # let the fake viewers write the log
+        my @calls = map { s/HexdensServ\d+/SERV/r } split /\n/, slurp($log) // '';
+        kill 'TERM', split /\n/, slurp("$dir/gv.pids") // '';
+        unlink "$dir/gv.pids";
+        return ( $st, \@calls );
+    };
+    my ( $st, $calls ) = $view->("set viewer gv\nplot tr1.dat\nreplot\n");
+    is_deeply( $calls, [ 'gv start tr1.dat.pdf', 'gv reload' ], 'gv: replot reloads the same gv' );
+
+    ( $st, $calls ) = $view->("plot tr1.dat\nreplot\n");
+    is_deeply( $calls, [ ('xpdf -remote SERV -z page -aaVector no tr1.dat.pdf') x 2 ],
+        'xpdf: replot uses the same xpdf window' );
+
+    ( $st, $calls ) = $view->("unset holdview\nplot tr1.dat\nreplot\n");
+    is( scalar(@$calls), 2, 'xpdf without holdview: two plots shown' );
+    isnt( ( split ' ', $calls->[0] )[2], ( split ' ', $calls->[1] // '' )[2],
+        'xpdf without holdview: each plot in a new window' );
+
+    ( $st, $calls ) = $view->("plot tr1.dat\nset viewer gv\nreplot\nset viewer xpdf\nreplot\n");
+    is( $st, 0, 'switching between xpdf and gv: hexdens is not killed' );
+    is_deeply( [ map { (split)[0] } @$calls ], [ 'xpdf', 'gv', 'xpdf' ],
+        'switching between xpdf and gv: each plot is shown in the chosen viewer' );
+
+    ( $st, $calls ) = $view->("set viewer gv\nexample 2\nexample 3\nexample 3\n");
+    is_deeply( $calls, [ 'gv start ex2.pdf', 'gv start ex3.pdf', 'gv reload' ],
+        'gv examples: one viewer per example, reloaded when replotted' );
+
+    ( $st, $calls ) = $view->( '', '-viewer', 'gv', '-dis', '-ex', 3 );
+    is_deeply( $calls, ['gv start ex3.pdf'], 'gv -ex: one viewer' );
+}
+
 # Plots go through ghostscript for eps and pdf. Skipped if gs is not installed.
 sub test_ghostscript {
   SKIP: {
@@ -8412,6 +8455,7 @@ sub run {
     test_batch();
     test_parameter_files();
     test_outfile_suffix();
+    test_viewers();
     test_ghostscript();
     test_example_snapshots();
     done_testing();

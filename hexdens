@@ -1571,13 +1571,19 @@ sub Shell::run_shell {
     for ( ; ; ) {
         if ( defined $Hexdens::BatchFile ) {
             if ( $Hexdens::BatchFile eq '-' ) {
-                @batch_lines = `cat`;
+                @batch_lines = <STDIN>;
             }
             elsif ( not -e $Hexdens::BatchFile ) {
                 &Hexdens::herror("Batch command file '$Hexdens::BatchFile' does not exist.");
             }
             else {
-                @batch_lines = `cat \"$Hexdens::BatchFile\"`;
+                if ( open my $bfh, '<', $Hexdens::BatchFile ) {
+                    @batch_lines = <$bfh>;
+                    close($bfh);
+                }
+                else {
+                    &Hexdens::herror("Can't read batch command file '$Hexdens::BatchFile': $!");
+                }
             }
             $Hexdens::BatchFile = undef;
         }
@@ -3602,7 +3608,7 @@ sub show_html_page {
     my $res = `pod2html --help 2>&1 `;
     if ( defined $res and $res =~ /Usage/ ) {
         verbosesys "pod2html --outfile=hexdens.html  $ScriptName ";
-        verbosesys "rm pod2htmd.tmp" if (-e 'pod2htmd.tmp');
+        unlink('pod2htmd.tmp');
         verbosesys "$Browser hexdens.html 2> /dev/null &";
         iexit(0);
     }
@@ -6551,7 +6557,7 @@ WHITEEOL
         verbose "Writing plain PostScript file $outfile.";
         print_ps_file( $outfile, $header );
     }
-    verbosesys "rm -f \"$files->{ps}" . ".tmp\"";
+    unlink("$files->{ps}.tmp");
     $LastOutfile = $outfile;
 
     # end of program

@@ -1755,7 +1755,7 @@ our (
 our ($HaveXpdf, $HaveGv, $HaveGs) = (FALSE,FALSE,FALSE);
 our ($ProbedXpdf, $ProbedGv, $ProbedGs);
 
-our ( $InterruptSent, $ParameterList );
+our ($ParameterList);
 
 our (%Marks);
 our (%FontList);
@@ -2221,22 +2221,11 @@ our $Initfilename = '.hexdens';
 our $Infile;    # data file name
 our $ScriptName = $0;
 our $RunTests;    # set by -test or -generatetest
-our $TeXDoc = './hexdens.tex'; # should get this from $ScriptName
 
 =for comment
   This prints some messages if the user has selected verbose mode.
 
 =cut
-
-# looks like this is not used
-sub INT_handler {
-    $InterruptSent = 1;
-}
-
-# disable this for now
-#$SIG{'INT'} = \&INT_handler;
-
-$InterruptSent = 0;
 
 # debugging routine.
 sub Hexdens::deb {
@@ -2743,7 +2732,6 @@ EOSHH
         }
     );    # end our %OptHandlers = (
 
-    our @HelpTopics;
     our %HelpInteractive;
     our @BoolVars;
     our %BoolVarList;
@@ -2879,7 +2867,6 @@ EOSHH
         $hand = [$hand]
           unless ref($hand) eq 'ARRAY';    # put single handler in an array
         foreach my $h (@$hand) {
-            push( @HelpTopics, $okey ) if exists $h->{HELP};
 	    if (exists $h->{VALTYPE} and $h->{VALTYPE} eq 'bool') {
 		push( @BoolVars, $okey );
 		$BoolVarList{$okey} = 1;

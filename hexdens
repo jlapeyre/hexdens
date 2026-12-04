@@ -802,6 +802,13 @@ B<-ylabelyoffset> I<FRAC>
 (default 0) Shift the ylabel up or down by I<FRAC> times
 the plot height.
 
+B<-mark> I<'X Y [RADIUS]'>
+draw a filled black circle at data coordinates I<X>, I<Y>. I<RADIUS> is a
+fraction of the plot width (default 0.01). On the command line one mark can
+be given. Interactively, each B<set mark> adds another mark; marks are
+numbered 1, 2, ... B<set mark delete> I<N> removes mark I<N>, B<set mark
+clear> removes all of them, and B<show mark> lists them.
+
 B<-fontscale> I<SCALE>
 (default value 1.0) Scale all character fonts by this factor. Characters
 in various places have their own scaling; ie title, key, etc. B<fontscale> is an additional
@@ -2311,7 +2318,7 @@ EOSHH
     # these are used both interactively and on the command line
     # Put these in some order ?
     @Optlist_setable = (
-        'verbose!',      'mark:s', 'paramfile', 'holdview',
+        'verbose!',      'mark=s', 'paramfile', 'holdview',
         'latexnumbers!', 'latexrun!',
         'dotfortimes!',
         'cmhue', 'aspectratio=f',
@@ -2660,45 +2667,34 @@ EOSHH
         holdview => { VAR => 'HoldView', VAL => 1, VALTYPE => 'bool' },
         mark => {
             VAR     => 'Marks',
+            OPTVAL  => 1,
             VARTYPE => 'hash',
             VALTYPE => 'string',
             SETSUB  => sub {
-                my ($argst) = @_;
-                my (@args) = split( ' ', $argst );
-                my $markname;
-                if ( $args[0] eq 'n' ) {
-                    shift(@args);
-                    $markname = shift(@args);
+                my @args = split( ' ', $_[0] );
+                if ( @args == 1 and $args[0] eq 'clear' ) {
+                    %Marks = ();
                 }
-                if ( @args == 0 ) {    # delete mark
-                    if ( exists $Marks{$markname} ) {
-                        delete $Marks{$markname};
-                        return;
-                    }
+                elsif ( @args == 2 and $args[0] eq 'delete' ) {
+                    herror("There is no mark number '$args[1]'.")
+                      unless delete $Marks{ $args[1] };
                 }
-                my ( $x, $y ) = @args if @args == 2;
-                if ( not defined $markname ) {
-                    my @mnames = sort { $a <=> $b } keys %Marks;
-                    my $n = @mnames;
-                    $markname = 1;
-                    $markname = $mnames[ $n - 1 ] + 1 if $n > 0;
+                elsif ( ( @args == 2 or @args == 3 ) and not grep { not is_float($_) } @args ) {
+                    my ($last) = sort { $b <=> $a } keys %Marks;
+                    my $n = ( $last // 0 ) + 1;
+                    $Marks{$n} = { X => $args[0], Y => $args[1], SIZE => $args[2] // 0.01 };
                 }
-                if ( not exists $Marks{$markname} ) {
-                    my $nm = {};
-                    $nm->{X}          = $x;
-                    $nm->{Y}          = $y;
-                    $nm->{SIZE}       = 0.005;
-                    $Marks{$markname} = $nm;
+                else {
+                    herror("mark needs 'X Y', 'X Y RADIUS', 'delete N' or 'clear'.");
                 }
             },
             SHOWSUB => sub {
-                $Data::Dumper::Terse = 1;
-                my @mnames = sort { $a <=> $b } keys %Marks;
-                foreach my $name (@mnames) {
-                    print "Mark number $name: " . Dumper( $Marks{$name} );
+                print "No marks.\n" unless %Marks;
+                foreach my $n ( sort { $a <=> $b } keys %Marks ) {
+                    my $m = $Marks{$n};
+                    print "mark $n: x = $m->{X}, y = $m->{Y}, radius = $m->{SIZE}\n";
                 }
-                $Data::Dumper::Terse = undef;
-              }
+            },
         }
     );    # end our %OptHandlers = (
 
@@ -4854,21 +4850,16 @@ sub make_title {
 }
 
 sub draw_marks {
-    my $st   = '';
-    my @keys = keys %Marks;
-    if ( @keys > 0 ) {
-        $st = "gsave newpath\n";
-        foreach my $m (@keys) {
-            my $mh   = $Marks{$m};
-            my $x    = $Xlo + ( $Xhi - $Xlo ) * $mh->{X};
-            my $y    = $Ylo + ( $Yhi - $Ylo ) * $mh->{Y};
-            my $size = $mh->{SIZE};
-            $st .=
-              "$x $y moveto\n" . "currentpoint $size 0 360 arc\n" . "fill\n";
-        }
-        $st .= "grestore\n";
+    return '' unless %Marks;
+    my $st = "gsave newpath\n";
+    foreach my $n ( sort { $a <=> $b } keys %Marks ) {
+        my $mh     = $Marks{$n};
+        my $x      = data_to_window_transform_x( $mh->{X} );
+        my $y      = data_to_window_transform_y( $mh->{Y} );
+        my $radius = $mh->{SIZE} * ( $Xhi - $Xlo );
+        $st .= "$x $y $radius 0 360 arc fill\n";
     }
-    return $st;
+    return $st . "grestore\n";
 }
 
 #*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
@@ -8058,6 +8049,34 @@ EOOUT
     spew( "$dir/bt", "set title My first plot\nset title My second plot\nshow title\nexit\n" );
     ( $st, $out ) = run_hexdens( $dir, '-batch', 'bt' );
     like( $out, qr/^Title = 'My second plot'$/m, 'batch: a string option can be set twice without quotes' );
+
+    # marks: set, show, delete, clear, errors, and drawing
+    run_hexdens( $dir, '-ps', '-ex', 3 );    # writes tr1.dat
+    spew( "$dir/bm", <<'EOB' );
+set mark 0.5 0.5
+set mark -0.5 -0.25 0.03
+set mark 1 2 3 4
+show mark
+set mark delete 1
+set mark delete 7
+show mark
+set ps
+set nodisplay
+set tri
+set outfile marked
+plot tr1.dat
+set mark clear
+show mark
+exit
+EOB
+    ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'bm' );
+    like( $out, qr/^mark 1: x = 0\.5, y = 0\.5, radius = 0\.01\nmark 2: x = -0\.5, y = -0\.25, radius = 0\.03$/m,
+        'mark: set and show' );
+    like( $out, qr/^hexdens> show mark\nmark 2: /m, 'mark: delete' );
+    like( $out, qr/^No marks\.$/m, 'mark: clear' );
+    like( $err, qr/mark needs/, 'mark: bad arguments are reported' );
+    like( $err, qr/no mark number \'7\'/, 'mark: deleting a missing mark is reported' );
+    is( scalar( () = slurp("$dir/marked.ps") =~ /^\S+ \S+ \S+ 0 360 arc fill$/mg ), 1, 'mark is drawn' );
 
     # A plot made with batch commands is the same as the same plot made from the command line.
     run_hexdens( $dir, '-ps', '-ex', 3 );

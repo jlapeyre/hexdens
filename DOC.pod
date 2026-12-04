@@ -920,7 +920,10 @@ set both the x and y buffer fractions to the same value.
 
 B<-outfile> I<FILENAME>
 write the plot to file I<FILENAME> rather than the default, which is to append
-a filename suffix (.ps,.eps,.pdf) to the input filename.
+a filename suffix (.ps,.eps,.pdf) to the input filename. The suffix always matches
+the output format: a suffix .ps, .eps or .pdf on I<FILENAME> is replaced, and any
+other name gets the suffix appended. For example, with B<-pdf>, both C<foo> and
+C<foo.eps> are written to F<foo.pdf>.
 
 B<-infile> I<FILENAME>
 The final non-option arguments on the command line are also interpreted as

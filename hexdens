@@ -3833,21 +3833,7 @@ sub process_data_file_line {
 	 or $line =~ /^\s*$/ ) { # blank lines
 	return();
     }
-    s/^\s*//;
-    chomp($line);
-    my @nums = split( /[^\.eE\d\+\-]+/, $line );
-    return (undef)  if @nums == 0;
-    return (@nums);
-}
-
-# not finished or working
-sub process_data_file_line_find_empty_lines {
-    my ($line) = @_;
-    if ( $line =~ /^\s*[\#\;\%\!]/    # skip comments
-	 or $line =~ /^\s*$/ ) { # blank lines
-	return();
-    }
-    s/^\s*//;
+    $line =~ s/^\s+//;
     chomp($line);
     my @nums = split( /[^\.eE\d\+\-]+/, $line );
     return (undef)  if @nums == 0;
@@ -8216,7 +8202,7 @@ sub test_data_reading {
         [ ["# comment\n"],    [] ],
         [ ["% comment\n"],    [] ],
         [ ["   \n"],          [] ],
-        [ ["  1 2 3\n"], [ 1, 2, 3 ], 'leading whitespace is stripped from $_, not $line' ],
+        [ ["  1 2 3\n"],      [ 1, 2, 3 ] ],
     );
     my $dir = tempdir( CLEANUP => 1 );
     my @cases = (
@@ -8224,7 +8210,8 @@ sub test_data_reading {
         [ "0 0\n1 0\n",        'two_col_data' ],
         [ "# c\n0 0 1\n",      'three_col_data' ],
         [ "1 2 3 4\n",         'grided_data' ],
-        [ "  0 0 1\n",         'three_col_data', 'leading whitespace adds an empty field' ],
+        [ "  0 0 1\n",         'three_col_data' ],
+        [ " 1 2 3 4\n",        'grided_data' ],
     );
     my $i = 0;
     foreach my $c (@cases) {
@@ -8273,7 +8260,6 @@ sub test_data_formats {
     my $three = ps_md5("$dir/three.dat.ps");
     isnt( $three, 'missing', 'plot of three-column data written' );
     isnt( ps_md5("$dir/two.dat.ps"), 'missing', 'plot of two-column data written' );
-    local $TODO = 'leading whitespace adds an empty field';
     is( ps_md5("$dir/indented.dat.ps"), $three, 'indented data plots like unindented data' );
 }
 

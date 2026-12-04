@@ -4,6 +4,22 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.39 (2026-12-04)
+
+* `-pdfdoc` works again: it writes `hexdens.pdf` with pandoc and LaTeX, groff,
+  or a headless chromium/chrome, whichever is installed, or the one named
+  (`-pdfdoc groff`). It used pod2latex, which is no longer part of Perl.
+* The `mark` option works and is documented: `set mark X Y [RADIUS]` draws a
+  dot at data coordinates X, Y; `set mark delete N`, `set mark clear` and
+  `show mark` manage them; `-mark 'X Y'` on the command line.
+* Setting a string option a second time without quotes kept only its first
+  word (`set title My second plot` gave the title `My`).
+* Interactive `help` text is no longer wrapped twice (ragged lines).
+* Options are processed in their intended priority order.
+* Remove the code for `-hex`, which was broken and could not be used. Plot
+  files lose three unused PostScript procedures; plots look the same.
+* Fix the numbered list in the documentation.
+
 ## 0.38 (2026-12-04)
 
 Code cleanup. Plots are unchanged.

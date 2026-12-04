@@ -26,14 +26,13 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.38';
+our $VERSION = '0.39';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
 use Pod::Text;    # for processing the docs
 use Term::ReadLine;
 use Text::ParseWords;
-use Text::Wrap;
 use Data::Dumper;
 use Carp;
 
@@ -76,7 +75,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.38 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.39 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -115,16 +114,22 @@ to be C<1.0>
 
 =head2 Why another plotting program?
 
-=over 1
+=over 4
 
-=item 1   I could not find a program that can make a density plot of hexagonal tiles on
+=item 1.
+
+I could not find a program that can make a density plot of hexagonal tiles on
 a triangular lattice.
 
-=item 2 The method of producing plots is different from most
+=item 2.
+
+The method of producing plots is different from most
 other methods. For instance, gnuplot's pm3d can be applied
 in more cases, but produces an essentially different plot.
 
-=item 3 To produce PostScript plots, hexdens requires only a
+=item 3.
+
+To produce PostScript plots, hexdens requires only a
 standard perl installation, which is present on all Linux
 and nearly all Unix machines.  (But you probably want to
 generate eps or pdf, in which case ghostscript is required,
@@ -613,9 +618,20 @@ print documentation as plain text to standard output.
 B<-poddoc>
 write the documentation in pod format to the file DOC.pod
 
-B<-pdfdoc>
-print documentation as a pdf file via latex. You must have latex and
-pdflatex installed.
+B<-pdfdoc> [I<METHOD>]
+write the documentation to the file hexdens.pdf. I<METHOD> is one of
+
+B<pandoc>: pod2html, then pandoc and LaTeX (the engine is set by the
+parameter C<$PdfLatex>, default pdflatex). Typeset, with a table of contents.
+
+B<groff>: pod2man, then groff and ps2pdf (from ghostscript). Formatted like
+a man page.
+
+B<browser>: pod2html, then headless chromium or google-chrome. Looks like
+the html documentation.
+
+Without I<METHOD>, the first of these that is installed and works is used,
+in this order. Use B<-v> to see the messages of the programs used.
 
 B<-paramfile>
 write parameter startup file template to the file .hexdens
@@ -801,6 +817,13 @@ the plot height to the left of the plot frame.
 B<-ylabelyoffset> I<FRAC>
 (default 0) Shift the ylabel up or down by I<FRAC> times
 the plot height.
+
+B<-mark> I<'X Y [RADIUS]'>
+draw a filled black circle at data coordinates I<X>, I<Y>. I<RADIUS> is a
+fraction of the plot width (default 0.01). On the command line one mark can
+be given. Interactively, each B<set mark> adds another mark; marks are
+numbered 1, 2, ... B<set mark delete> I<N> removes mark I<N>, B<set mark
+clear> removes all of them, and B<show mark> lists them.
 
 B<-fontscale> I<SCALE>
 (default value 1.0) Scale all character fonts by this factor. Characters
@@ -1100,6 +1123,9 @@ a package named something like I<libterm-readline-gnu-perl>.
 
 The program I<ipe> is necessary for the B<-latexrun> option to process latex
 text.
+
+B<-pdfdoc> needs pandoc and LaTeX, or groff and ghostscript, or chromium or
+google-chrome. See B<-pdfdoc>.
 
 If the perl module I<File::Which> is installed then it is used to search for
 helper programs. On linux/unix, this is not necessary.
@@ -1504,16 +1530,7 @@ sub Shell::run_shell {
                 my $h = $Hexdens::OptHandlers{$opt};
                 $h = [$h] unless ref($h) eq 'ARRAY';
                 if ( exists  $Hexdens::HelpInteractive{$opt} ) {
-		    my $c = 80;
-		    my $r;
-		    if ($Hexdens::UseReadline) {
-			eval '( $r, $c ) = $term->get_screen_size()';
-			$c = 80 if $@;
-			$@ = '';
-		    }
-                    $Text::Wrap::columns = $c - 20;    # works kinda
-                    print
-                       Text::Wrap::wrap( '', '', $Hexdens::HelpInteractive{$opt} ) . "";
+                    print $Hexdens::HelpInteractive{$opt};    # already formatted
                     return undef;
                 }
             }
@@ -1643,10 +1660,12 @@ sub Shell::quote_complex_interactive_command_args {
     return $s unless defined $1;
     my $com = $1;
     my $arg = $2;
-    if (    exists $h->{$com}
-        and ref( $h->{$com} ) eq 'HASH'
-        and exists $h->{$com}->{VALTYPE}
-        and $h->{$com}->{VALTYPE} eq 'string' )
+    my $hand = $h->{$com};
+    # a handler becomes an array of handlers once it has been used
+    $hand = $hand->[0] if ref($hand) eq 'ARRAY' and @$hand == 1;
+    if (    ref($hand) eq 'HASH'
+        and exists $hand->{VALTYPE}
+        and $hand->{VALTYPE} eq 'string' )
     {
         return $s if $arg =~ /^\s*[\'\"]/;
         return ( $com . " '" . $arg . "'" );
@@ -1683,7 +1702,7 @@ our (
     $RotateYLabel, $Title,        $TitleYOffset,  $TitleXOffset,
     $LBound,       $HBound,       $TickInterval,  $NumberOfSides,
     $AutoLength,   $LengthOfSide, $XLengthOfSide, $YLengthOfSide,
-    $SameUnits,    $Rotation,     $Rotation2,     $PSFormat,
+    $SameUnits,    $Rotation,     $PSFormat,
     $BoundingBoxPad, $TTickDraw,              $BTickDraw,       $LTickDraw, $RTickDraw,
     $FrameDraw,
     $PolyBorder,     $TriHexDraw,         $LatticeGray, $NumberPoly,
@@ -1870,9 +1889,6 @@ $Rotation = '0';
 # if -nosameunits is set.
 #$XLengthOfSide =  $LengthOfSide;
 #$YLengthOfSide =  $LengthOfSide;
-
-# This is used for triangles. Currently broken.
-$Rotation2 = '0';
 
 # Whether to make ps, eps or pdf file.
 # use  'ps', 'pdf', or 'eps'.
@@ -2137,7 +2153,7 @@ $IpeToIpe = 'ipetoipe ';
 # Command to launch your web browser
 $Browser = 'firefox';
 
-# command to make pdf from latex
+# LaTeX engine used by pandoc for -pdfdoc=pandoc
 $PdfLatex = 'pdflatex';
 
 # If true, print LaTeX expressions for numbers that can be processed
@@ -2306,14 +2322,13 @@ EOSHH
         'h|help|?',     'v',             'i',         'listcolors:i',
         'findcolors:s', 'listsymbols:i', 'ex:i',      'listfonts',
         'man',          'mandoc',        'poddoc',     'htmldoc',   'html',
-        'pdfdoc',       'textdoc',       'version'
+        'pdfdoc:s',     'textdoc',       'version'
     );
 
-    # removed because broken: 'hex'
     # these are used both interactively and on the command line
     # Put these in some order ?
     @Optlist_setable = (
-        'verbose!',      'mark:s', 'paramfile', 'holdview',
+        'verbose!',      'mark=s', 'paramfile', 'holdview',
         'latexnumbers!', 'latexrun!',
         'dotfortimes!',
         'cmhue', 'aspectratio=f',
@@ -2662,45 +2677,34 @@ EOSHH
         holdview => { VAR => 'HoldView', VAL => 1, VALTYPE => 'bool' },
         mark => {
             VAR     => 'Marks',
+            OPTVAL  => 1,
             VARTYPE => 'hash',
             VALTYPE => 'string',
             SETSUB  => sub {
-                my ($argst) = @_;
-                my (@args) = split( ' ', $argst );
-                my $markname;
-                if ( $args[0] eq 'n' ) {
-                    shift(@args);
-                    $markname = shift(@args);
+                my @args = split( ' ', $_[0] );
+                if ( @args == 1 and $args[0] eq 'clear' ) {
+                    %Marks = ();
                 }
-                if ( @args == 0 ) {    # delete mark
-                    if ( exists $Marks{$markname} ) {
-                        delete $Marks{$markname};
-                        return;
-                    }
+                elsif ( @args == 2 and $args[0] eq 'delete' ) {
+                    herror("There is no mark number '$args[1]'.")
+                      unless delete $Marks{ $args[1] };
                 }
-                my ( $x, $y ) = @args if @args == 2;
-                if ( not defined $markname ) {
-                    my @mnames = sort { $a <=> $b } keys %Marks;
-                    my $n = @mnames;
-                    $markname = 1;
-                    $markname = $mnames[ $n - 1 ] + 1 if $n > 0;
+                elsif ( ( @args == 2 or @args == 3 ) and not grep { not is_float($_) } @args ) {
+                    my ($last) = sort { $b <=> $a } keys %Marks;
+                    my $n = ( $last // 0 ) + 1;
+                    $Marks{$n} = { X => $args[0], Y => $args[1], SIZE => $args[2] // 0.01 };
                 }
-                if ( not exists $Marks{$markname} ) {
-                    my $nm = {};
-                    $nm->{X}          = $x;
-                    $nm->{Y}          = $y;
-                    $nm->{SIZE}       = 0.005;
-                    $Marks{$markname} = $nm;
+                else {
+                    herror("mark needs 'X Y', 'X Y RADIUS', 'delete N' or 'clear'.");
                 }
             },
             SHOWSUB => sub {
-                $Data::Dumper::Terse = 1;
-                my @mnames = sort { $a <=> $b } keys %Marks;
-                foreach my $name (@mnames) {
-                    print "Mark number $name: " . Dumper( $Marks{$name} );
+                print "No marks.\n" unless %Marks;
+                foreach my $n ( sort { $a <=> $b } keys %Marks ) {
+                    my $m = $Marks{$n};
+                    print "mark $n: x = $m->{X}, y = $m->{Y}, radius = $m->{SIZE}\n";
                 }
-                $Data::Dumper::Terse = undef;
-              }
+            },
         }
     );    # end our %OptHandlers = (
 
@@ -3101,7 +3105,7 @@ EOSHH
             my $h = $OptHandlers{$key}->[0];
             $h->{PRIORITY} = 1000000 unless exists $h->{PRIORITY};
         }
-        @keylist = sort { $OptHandlers{$b}->[0] <=> $OptHandlers{$a}->[0] } @keylist ;
+        @keylist = sort { $OptHandlers{$b}->[0]{PRIORITY} <=> $OptHandlers{$a}->[0]{PRIORITY} } @keylist;
         foreach my $key ( @keylist ) {
             my $hand = $OptHandlers{$key};    # h is the handler for option $key
             foreach my $h (@$hand) {
@@ -3263,17 +3267,8 @@ EOSHH
             }
         }
         if ( exists $h->{pdfdoc} ) {
-            my $res = `pod2latex --help 2>&1 `;
-            if ( defined $res and $res =~ /Usage/ ) {
-                verbosesys "pod2latex -full  $ScriptName ";
-                verbosesys "$PdfLatex $ScriptName.tex ";
-                iexit(0);
-            }
-            else {
-                print STDERR
-		    "Can't find helper program pod2latex (broken perl installation?)\n";
-                iexit(0);
-            }
+            make_pdf_doc( $h->{pdfdoc} );
+            iexit(0);
         }
         if ( exists $h->{html} ) {
             show_html_page();
@@ -3326,12 +3321,6 @@ EOSHH
             $st .= "\n";
             print $st;
             iexit(0);
-        }
-        if ( exists $h->{hex} ) {    # this is broken
-            $NumberOfSides = 3;
-            $LengthOfSide = 1.7 unless exists $h->{sidelength};
-            $Rotation     = '30';
-            $Rotation2    = '210';
         }
         if ( exists $h->{ex} ) {
             $ExampleNumber = $h->{ex};
@@ -3573,6 +3562,95 @@ sub show_html_page {
     }
 }
 
+# Write the documentation to hexdens.pdf. $method is 'pandoc' (pod2html, then
+# pandoc and LaTeX), 'groff' (pod2man, then groff and ps2pdf), 'browser'
+# (pod2html, then a headless chromium or chrome), or '' to use the first of
+# these that is installed and works.
+sub make_pdf_doc {
+    my ($method) = @_;
+    my $out = 'hexdens.pdf';
+    my @browsers = qw(chromium chromium-browser google-chrome google-chrome-stable);
+    my %needs = (
+        pandoc  => [ [ 'pod2html' ], [ 'pandoc' ], [ $PdfLatex, qw(pdflatex xelatex lualatex) ] ],
+        groff   => [ [ 'pod2man' ], [ 'groff' ], [ 'ps2pdf' ] ],
+        browser => [ [ 'pod2html' ], \@browsers ],
+    );
+    my @order = qw(pandoc groff browser);
+    $method = '' unless defined $method;
+    if ( $method ne '' and not exists $needs{$method} ) {
+        herror("Unknown pdfdoc method '$method'. Use one of: @order.");
+        return;
+    }
+    require File::Temp;
+    my $dir = File::Temp::tempdir( CLEANUP => 1 );
+    my $html = sub {
+        system( $_[0], "--infile=$ScriptName", "--outfile=$dir/hexdens.html",
+            '--title=hexdens', '--noindex', "--cachedir=$dir" ) == 0;
+    };
+    my %make = (
+        pandoc => sub {
+            my ( $p2h, $pandoc, $latex ) = @_;
+            $html->($p2h)
+              and system( $pandoc, '-f', 'html', "$dir/hexdens.html", '-o', $out, '--toc',
+                "--pdf-engine=$latex", '-V', 'geometry:margin=1in' ) == 0;
+        },
+        groff => sub {
+            my ( $p2m, $groff, $ps2pdf ) = @_;
+            run_to_file( "$dir/hexdens.1", $p2m, '--center=hexdens',
+                "--release=hexdens v$VERSION", '--name=HEXDENS', $ScriptName )
+              and run_to_file( "$dir/hexdens.ps", $groff, '-man', '-Tps', "$dir/hexdens.1" )
+              and system( $ps2pdf, "$dir/hexdens.ps", $out ) == 0;
+        },
+        browser => sub {
+            my ( $p2h, $browser ) = @_;
+            $html->($p2h)
+              and system( $browser, '--headless', '--disable-gpu', '--no-pdf-header-footer',
+                "--print-to-pdf=$out", "file://$dir/hexdens.html" ) == 0;
+        },
+    );
+    my @missing;
+    foreach my $m ( $method eq '' ? @order : $method ) {
+        my @progs;
+        foreach my $alternatives ( @{ $needs{$m} } ) {
+            my ($found) = grep { defined } map { ourwhich($_) } grep { defined } @$alternatives;
+            if ( not defined $found ) {
+                push @missing, "$m needs " . join( ' or ', grep { defined } @$alternatives );
+                @progs = ();
+                last;
+            }
+            push @progs, $found;
+        }
+        next unless @progs;
+        verbose("Making $out with $m: @progs");
+        unlink($out);
+        my $ok;
+        {    # the helpers are noisy; show their messages only with -v
+            open( my $saved, '>&', \*STDERR ) or die;
+            open( STDERR, '>', '/dev/null' ) unless $Verbose;
+            $ok = $make{$m}->(@progs);
+            open( STDERR, '>&', $saved ) or die;
+        }
+        if ( $ok and -s $out ) {
+            print "Wrote $out (made with $m).\n";
+            return 1;
+        }
+        push @missing, "$m failed (use -v to see its messages)";
+    }
+    herror( "Could not make $out: " . join( '; ', @missing ) . '.' );
+    return;
+}
+
+# Run a command (a list, no shell) and write its standard output to $file.
+sub run_to_file {
+    my ( $file, @cmd ) = @_;
+    open( my $from, '-|', @cmd ) or return;
+    my $text = do { local $/; <$from> };
+    close($from) or return;
+    open( my $to, '>', $file ) or return;
+    print $to $text;
+    return close($to);
+}
+
 # Evaluate the perl code in parameter file $file in package Hexdens, so that
 # assignments like `$PlotWidth = 12;` set the program's variables.
 # (`do FILE` would compile it in package main, and since perl 5.26 `do`
@@ -3641,7 +3719,6 @@ sub density_color_com {
 # Procedure that draws one polygon (or circle).
 sub polygon_path_proc {
     return 'hexpoly'      if $NumberOfSides == 6;
-    return 'trianglepoly' if $NumberOfSides == 3;
     return 'squarepoly'   if $NumberOfSides == 4;
     return 'circlepoly'   if $NumberOfSides == 0;
     die "Only polygons with 3,4, or 6 sides are supported.";
@@ -4016,7 +4093,7 @@ sub process_data_file_line {
                     ( $side, $xside, $yside ) = ( $xmin_dist, $xmin_dist, $ymin_dist );
                 }
             }
-            elsif ( $NumberOfSides == 6 or $NumberOfSides == 3 ) {
+            elsif ( $NumberOfSides == 6 ) {
                 $side = sqrt($min_dist) / sqrt(3);
             }
             elsif ( $NumberOfSides == 0 ) {
@@ -4863,21 +4940,16 @@ sub make_title {
 }
 
 sub draw_marks {
-    my $st   = '';
-    my @keys = keys %Marks;
-    if ( @keys > 0 ) {
-        $st = "gsave newpath\n";
-        foreach my $m (@keys) {
-            my $mh   = $Marks{$m};
-            my $x    = $Xlo + ( $Xhi - $Xlo ) * $mh->{X};
-            my $y    = $Ylo + ( $Yhi - $Ylo ) * $mh->{Y};
-            my $size = $mh->{SIZE};
-            $st .=
-              "$x $y moveto\n" . "currentpoint $size 0 360 arc\n" . "fill\n";
-        }
-        $st .= "grestore\n";
+    return '' unless %Marks;
+    my $st = "gsave newpath\n";
+    foreach my $n ( sort { $a <=> $b } keys %Marks ) {
+        my $mh     = $Marks{$n};
+        my $x      = data_to_window_transform_x( $mh->{X} );
+        my $y      = data_to_window_transform_y( $mh->{Y} );
+        my $radius = $mh->{SIZE} * ( $Xhi - $Xlo );
+        $st .= "$x $y $radius 0 360 arc fill\n";
     }
-    return $st;
+    return $st . "grestore\n";
 }
 
 #*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
@@ -6539,7 +6611,6 @@ $landscape_com
 /ypolysidelength $ylengthofside def
 % how much to rotate polygons
 /polyrotation $Rotation def
-/polyrotationtwo $Rotation2 def
 % choose which polygon to draw
 /whichpoly {
      $polygon_path
@@ -6693,21 +6764,6 @@ $font_declarations_com
     $trihex_com
 } def
 
-/pdr {
-    /pcy exch def
-    /pcx exch def
-    gsave
-    newpath
-    pcx pcy moveto % move to center of poly
-    polysidelength polysidelength  scale
-    polyrotationtwo rotate
-    whichpoly  % add poly sides to path
-    closepath
-    polypaint
-    grestore
-    $trihex_com
-} def
-
 /pdnsci {
   /polycy exch def
   /polycx exch def
@@ -6846,12 +6902,6 @@ $font_declarations_com
    grestore
 } def
 
-
-/trianglepoly {
-    0 1 st div rmoveto
-    .5 //sst neg  rlineto
-    -1 0 rlineto
-} bind def
 
 /squarepoly { % stack empty i guess
     .5 .5 rmoveto
@@ -7774,30 +7824,30 @@ our $TODO;
 my $Script = File::Spec->rel2abs($Hexdens::ScriptName);
 
 my %ExampleMD5 = (
-     1 => 'bdcd96e977ce18b5ae8a418c11db9cd3',
-     2 => '62be9275467817c91faed09e8d33cc9d',
-     3 => 'b9015281113fa2ee38e8b7d5a5dc7934',
-     4 => 'c7f292db2d57a076834e720bdd6cb4e6',
-     5 => '092d4ccdfdaa7589a5436314fcc55e85',
-     6 => '85e47397c6a1d8c44451f7761d1dba6f',
-     7 => 'da5a7b9e14b23fcaa14cafedcc80972a',
-     8 => 'f9198a657b5a77e1c6affee3ba67cb2d',
-     9 => '87fdf7d12fcfc63b8a7d5a3aa4861718',
-    10 => '60af890a6680c4a26731b0733a045460',
-    11 => '8f49b6954f88c3a9c4887ac9a8a93679',
-    12 => 'c1e68f594d1600ad1cc10d46659cc681',
-    13 => '531176d3d48c2fd2682712c7b6bdba66',
-    14 => '4f1edc7e2bd91a05013e7e1962b3c7d8',
-    15 => '9769ee959f1f030735c0e66c45227c9b',
-    16 => '4d49ff5ae81df2c3c8c47a5ba35f70b2',
-    17 => 'd1fbb9a7c207d85e27e7e9c16a903305',
-    18 => '91e700bcc21d0c281600a039ab943c25',
-    19 => '1ded93a1c1f3a150f94791eb68cc071c',
-    20 => 'ea5dac7ad99145c9efe0847eaf2007fd',
-    21 => 'd9bab8e98ae9d8bbff08842c696d179a',
-    22 => '4bd6895faa5d349e8c7fb3101f2e49eb',
-    23 => '3b60f02dc15585f60f9592d8e48fea16',
-    24 => 'aae12416fe858e51fdb2d45ee10dbd5d',
+     1 => '3392d0380f4cc6918944055e49b6c082',
+     2 => '8cb733daedd1b26773f8e9275b5a915f',
+     3 => 'd867fc76cff3712fbbb1be5727baf124',
+     4 => '8cd16fbed5d5e868ca9c8a700199e486',
+     5 => '9588749cae0ca2465c21bc00871114d3',
+     6 => 'e04ca4dca66df45f4f24611f18479418',
+     7 => '135e461c4efff6921203c264f0144d62',
+     8 => '477985d3f53101bc7ad71a7a5ce7f719',
+     9 => '062cc4725b1a45a7d4fa6afe7f67dd11',
+    10 => 'd33752c5e403a117f1a1d4b08a8ad41b',
+    11 => '7737e031d405d0b8118b4b6133588550',
+    12 => '2a1c546b260335cfe292dcd4c33601ab',
+    13 => '59de268257df86da030c0bc5890ffde8',
+    14 => '4c1fb332a3847b040f8d6b5b1de85bf4',
+    15 => '3bc8674bac6be0c71b391863257dc8d5',
+    16 => 'cfa50ada2e6c7fc919e81c94347b458e',
+    17 => '1aec2cace3cd5b239946dd2139f92f68',
+    18 => '54a28b30f001a2a3586dfab7c377fb80',
+    19 => 'b1b87ea5546c47906cc595c0653a56d2',
+    20 => 'bf9f9aaa59d449733d84c30df2cdf3bf',
+    21 => '49bd671ac36c65012d7119afa9d4bc12',
+    22 => '1d44ff970d135fb9161f23348c1db4c1',
+    23 => 'bd00bf90b4a33bf4ba30abdcc11c02ac',
+    24 => 'c3cbd635d0f6f0c7b0bdd3d53ce8e94e',
 );
 
 #-------------------------------------------------------------------------------------
@@ -8086,6 +8136,38 @@ EOOUT
     like( $err, qr/Unknown option: bogus/,    'batch: unknown option is reported' );
     unlike( $err, qr/Use of uninitialized/, 'batch: no warnings' );
 
+    spew( "$dir/bt", "set title My first plot\nset title My second plot\nshow title\nexit\n" );
+    ( $st, $out ) = run_hexdens( $dir, '-batch', 'bt' );
+    like( $out, qr/^Title = 'My second plot'$/m, 'batch: a string option can be set twice without quotes' );
+
+    # marks: set, show, delete, clear, errors, and drawing
+    run_hexdens( $dir, '-ps', '-ex', 3 );    # writes tr1.dat
+    spew( "$dir/bm", <<'EOB' );
+set mark 0.5 0.5
+set mark -0.5 -0.25 0.03
+set mark 1 2 3 4
+show mark
+set mark delete 1
+set mark delete 7
+show mark
+set ps
+set nodisplay
+set tri
+set outfile marked
+plot tr1.dat
+set mark clear
+show mark
+exit
+EOB
+    ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'bm' );
+    like( $out, qr/^mark 1: x = 0\.5, y = 0\.5, radius = 0\.01\nmark 2: x = -0\.5, y = -0\.25, radius = 0\.03$/m,
+        'mark: set and show' );
+    like( $out, qr/^hexdens> show mark\nmark 2: /m, 'mark: delete' );
+    like( $out, qr/^No marks\.$/m, 'mark: clear' );
+    like( $err, qr/mark needs/, 'mark: bad arguments are reported' );
+    like( $err, qr/no mark number \'7\'/, 'mark: deleting a missing mark is reported' );
+    is( scalar( () = slurp("$dir/marked.ps") =~ /^\S+ \S+ \S+ 0 360 arc fill$/mg ), 1, 'mark is drawn' );
+
     # A plot made with batch commands is the same as the same plot made from the command line.
     run_hexdens( $dir, '-ps', '-ex', 3 );
     spew( "$dir/b2", <<'EOB' );
@@ -8260,6 +8342,27 @@ EOF2
 }
 
 # Plots go through ghostscript for eps and pdf. Skipped if gs is not installed.
+# -pdfdoc with each method whose programs are installed.
+sub test_pdfdoc {
+    my %needs = (
+        pandoc  => [ ['pandoc'], [ $Hexdens::PdfLatex, qw(pdflatex xelatex lualatex) ] ],
+        groff   => [ ['groff'], ['ps2pdf'] ],
+        browser => [ [qw(chromium chromium-browser google-chrome google-chrome-stable)] ],
+    );
+    foreach my $m (qw(pandoc groff browser)) {
+      SKIP: {
+            my @missing = grep { !grep { Hexdens::ourwhich($_) } @$_ } @{ $needs{$m} };
+            skip "pdfdoc=$m: programs not installed", 1 if @missing;
+            my $dir = tempdir( CLEANUP => 1 );
+            my ( $st, $out ) = run_hexdens( $dir, "-pdfdoc=$m" );
+            like( slurp("$dir/hexdens.pdf") // '', qr/^%PDF-/, "pdfdoc=$m writes hexdens.pdf" );
+        }
+    }
+    my $dir = tempdir( CLEANUP => 1 );
+    my ( $st, $out, $err ) = run_hexdens( $dir, '-pdfdoc=bogus' );
+    like( $err, qr/Unknown pdfdoc method/, 'pdfdoc: unknown method is reported' );
+}
+
 sub test_ghostscript {
   SKIP: {
         skip 'ghostscript (gs) not found', 5 unless Hexdens::ourwhich('gs');
@@ -8311,6 +8414,7 @@ sub run {
     test_viewers();
     test_tile_sizes();
     test_ghostscript();
+    test_pdfdoc();
     test_example_snapshots();
     done_testing();
 }

@@ -47,7 +47,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.38 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.39 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -86,16 +86,22 @@ to be C<1.0>
 
 =head2 Why another plotting program?
 
-=over 1
+=over 4
 
-=item 1   I could not find a program that can make a density plot of hexagonal tiles on
+=item 1.
+
+I could not find a program that can make a density plot of hexagonal tiles on
 a triangular lattice.
 
-=item 2 The method of producing plots is different from most
+=item 2.
+
+The method of producing plots is different from most
 other methods. For instance, gnuplot's pm3d can be applied
 in more cases, but produces an essentially different plot.
 
-=item 3 To produce PostScript plots, hexdens requires only a
+=item 3.
+
+To produce PostScript plots, hexdens requires only a
 standard perl installation, which is present on all Linux
 and nearly all Unix machines.  (But you probably want to
 generate eps or pdf, in which case ghostscript is required,
@@ -584,9 +590,20 @@ print documentation as plain text to standard output.
 B<-poddoc>
 write the documentation in pod format to the file DOC.pod
 
-B<-pdfdoc>
-print documentation as a pdf file via latex. You must have latex and
-pdflatex installed.
+B<-pdfdoc> [I<METHOD>]
+write the documentation to the file hexdens.pdf. I<METHOD> is one of
+
+B<pandoc>: pod2html, then pandoc and LaTeX (the engine is set by the
+parameter C<$PdfLatex>, default pdflatex). Typeset, with a table of contents.
+
+B<groff>: pod2man, then groff and ps2pdf (from ghostscript). Formatted like
+a man page.
+
+B<browser>: pod2html, then headless chromium or google-chrome. Looks like
+the html documentation.
+
+Without I<METHOD>, the first of these that is installed and works is used,
+in this order. Use B<-v> to see the messages of the programs used.
 
 B<-paramfile>
 write parameter startup file template to the file .hexdens
@@ -772,6 +789,13 @@ the plot height to the left of the plot frame.
 B<-ylabelyoffset> I<FRAC>
 (default 0) Shift the ylabel up or down by I<FRAC> times
 the plot height.
+
+B<-mark> I<'X Y [RADIUS]'>
+draw a filled black circle at data coordinates I<X>, I<Y>. I<RADIUS> is a
+fraction of the plot width (default 0.01). On the command line one mark can
+be given. Interactively, each B<set mark> adds another mark; marks are
+numbered 1, 2, ... B<set mark delete> I<N> removes mark I<N>, B<set mark
+clear> removes all of them, and B<show mark> lists them.
 
 B<-fontscale> I<SCALE>
 (default value 1.0) Scale all character fonts by this factor. Characters
@@ -1071,6 +1095,9 @@ a package named something like I<libterm-readline-gnu-perl>.
 
 The program I<ipe> is necessary for the B<-latexrun> option to process latex
 text.
+
+B<-pdfdoc> needs pandoc and LaTeX, or groff and ghostscript, or chromium or
+google-chrome. See B<-pdfdoc>.
 
 If the perl module I<File::Which> is installed then it is used to search for
 helper programs. On linux/unix, this is not necessary.

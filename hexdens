@@ -2290,11 +2290,6 @@ sub hwarn {
 sub ourwhich {
     my ($com) = @_;
     return File::Which::which($com) if $HaveWhich;
-#    if ($HaveWhich) {
-#        my $path = which($com);
-##        return FALSE unless defined $path;
-#        return $path;
-#    }
     # If no HaveWhich and MsWin, this will give nonsense.
     my $path = `which $com`;
     return undef if $path eq '';
@@ -3924,43 +3919,6 @@ sub process_data_file_line_find_empty_lines {
             sprintf( "Read %d,%d,%d.", scalar(@Xs), scalar(@Ys), scalar(@V) ) );
     }
 
-    # sub read_data_inner_single_col {
-    #     my ($file) = @_;    # data filename
-    #     my ( $i, $j, $k ) = ( 0, 0, 0 );
-    #     my @nums;           # temp storage for line of numbers.
-    #     @Xs = @Ys = @V = ();
-    #     #    my $lastn=0;
-    #     open INH, "<$file" or herror "Can't open '$file' for reading.";
-    #     my $first_data = FALSE;
-    #     while (<INH>) {
-    #         if ( /^\s*$/ ) {
-    #             if ( $first_data == FALSE  )  {
-    #                 while ( <INH> ) {
-    #                     last unless /^\s*$/;
-    #                 }
-    #             }
-    #             else {
-    #                 $j++;
-    #             }
-    #         }
-    #         @nums = process_data_file_line($_);
-    #         next unless @nums > 0;
-    #         for ( $i = 0 ; $i < @nums ; $i++ ) {
-    #             $Xs[$k] = $i;
-    #             $Ys[$k] = $j;
-    #             $V[$k]  = $nums[$i];
-    #             if ( not defined $V[$k] or $V[$k] eq '' ) {
-    #                 die "$k: not defined";
-    #             }
-    #             $k++;
-    #         }
-    #         $j++;
-    #     }
-    #     close(INH);
-    #     verbose(
-    #         sprintf( "Read %d,%d,%d", scalar(@Xs), scalar(@Ys), scalar(@V) ) );
-    # }
-
     sub detect_data_file_format  {
 	my ($file) = @_;    # data filename
 	open my $fh, '<' , $file or herror "Can't open '$file' for reading.";
@@ -4155,11 +4113,6 @@ sub process_data_file_line_find_empty_lines {
         $DYlo = $Ymin if defined $Ymin;
         $DXhi = $Xmax if defined $Xmax;
         $DYhi = $Ymax if defined $Ymax;
-
-        #    $Xlo = $DXlo; remove this stuff soon. just for testing
-        #    $Xhi = $DXhi;
-        #    $Ylo = $DYlo;
-        #    $Yhi = $DYhi;
 
         set_window_coordinates();
         $HaveData = TRUE;

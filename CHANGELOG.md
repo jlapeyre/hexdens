@@ -14,7 +14,9 @@ Repository cleanup. Plotting behavior is unchanged.
 * Ignore generated `.ps` and `.eps` files in git.
 * Move old change notes and to-do items out of the script header into
   `CHANGELOG.md` and `TODO`.
-* Documentation and README fixes.
+* Remove abandoned commented-out code.
+* Fix spelling and grammar in the documentation and comments.
+* Expand the README.
 
 ## 0.27 (2018-09-10)
 

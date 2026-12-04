@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.37';
+our $VERSION = '0.38';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -76,7 +76,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.37 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.38 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -1277,7 +1277,7 @@ sub Shell::set_options {
         $st =~ s/\\/\\\\/g;    # double the backslash
         $st =~ s/\"/\\\"/g;    # escape the double quotes
         no warnings 'all';     # we handle user error
-        if ( $InterpolateCmd == TRUE ) {
+        if ( $InterpolateCmd ) {
             Hexdens::verbose( "Evaluating input:" . "\$st1 = \"$st\"" )
               ;                # do interpolations
             $res = eval "\$st1 = \"$st\"";    # do interpolations
@@ -1506,7 +1506,7 @@ sub Shell::run_shell {
                 if ( exists  $Hexdens::HelpInteractive{$opt} ) {
 		    my $c = 80;
 		    my $r;
-		    if ($Hexdens::UseReadline == TRUE) {
+		    if ($Hexdens::UseReadline) {
 			eval '( $r, $c ) = $term->get_screen_size()';
 			$c = 80 if $@;
 			$@ = '';
@@ -1538,7 +1538,7 @@ sub Shell::run_shell {
     # that also does checking with check_string_args below
     # I think that the first two examples in the perl/gnu readline manual will
 
-    $term = start_readline() if ( $Hexdens::UseReadline == TRUE );
+    $term = start_readline() if ( $Hexdens::UseReadline );
 
     my $prompt = "hexdens> ";
     my ($input);
@@ -1565,7 +1565,7 @@ sub Shell::run_shell {
             }
             $Hexdens::BatchFile = undef;
         }
-        if ( $Hexdens::UseReadline == FALSE ) {
+        if ( !$Hexdens::UseReadline ) {
 	     $term = undef;
 	}
 	else {
@@ -1607,15 +1607,15 @@ sub Shell::run_shell {
                     last;
                 }
             }
-            if ( $cflag == FALSE ) {
+            if ( !$cflag ) {
             }
         }
-        if ( $exit == TRUE ) { return; }
-        $res = eval($input) unless $cflag == TRUE;
+        if ( $exit ) { return; }
+        $res = eval($input) unless $cflag;
         warn "hexdens error: $@" if $@;
         print $res, "\n" if defined $res and not $@;
         $@ = '';
-	if ( $Hexdens::UseReadline == TRUE  and defined $term) {
+	if ( $Hexdens::UseReadline  and defined $term) {
 	    my $ilast = $term->Attribs->{history_length};
             my $last_input = '';
 	    eval '$last_input = $term->history_get($ilast)';
@@ -1629,7 +1629,7 @@ sub Shell::run_shell {
 	}
 
     }    # end for(;;)
-    eval '$term->write_history(".history.hexdens")' if $Hexdens::UseReadline == TRUE
+    eval '$term->write_history(".history.hexdens")' if $Hexdens::UseReadline
 	and defined $term;
     print "\n";
 } # end sub run_shell
@@ -2194,9 +2194,6 @@ EOPARAMS
 
 }    # end of BEGIN {
 
-#sub TRUE ()  { 1 }
-#sub FALSE () { 0 }
-
 our $Verbose;
 our $Initfilename = '.hexdens';
 our $Infile;    # data file name
@@ -2218,13 +2215,13 @@ sub Hexdens::deb {
 # Note, examples call the script again, and $Verbose is zero
 sub verbose {
     my $mess = shift;
-    print STDERR "$mess\n" if $Hexdens::Verbose == TRUE;
+    print STDERR "$mess\n" if $Hexdens::Verbose;
 }
 
 # No carriage return
 sub verbosen {
     my $mess = shift;
-    print STDERR "$mess" if $Hexdens::Verbose == TRUE;
+    print STDERR "$mess" if $Hexdens::Verbose;
 }
 
 sub verbosesys {
@@ -2237,7 +2234,7 @@ sub verbosesys {
 sub iexit {
     my ($code) = @_;
     $code = 0 unless defined $code;
-    exit($code) unless $RunShell == TRUE;
+    exit($code) unless $RunShell;
 }
 
 sub herror {
@@ -2797,7 +2794,7 @@ EOSHH
                               html man ex ) ){
 			if( $option eq $_ ) { $command_flag = TRUE ;last}
 		    }
-		    if ($command_flag == TRUE) {
+		    if ($command_flag) {
 		        $line = '[command] ' . $line . "\n";
 		    }
 		    else {
@@ -2912,7 +2909,7 @@ EOSHH
             if ( defined $pat and $pat ne '' ) {
                 $flag = TRUE unless $optstr =~ /$pat/i or $h->{VAR} =~ /$pat/i;
             }
-            next if $flag == TRUE;
+            next if $flag;
             print "$optstr: ";
             if ( exists $h->{VAL} or exists $h->{OPTVAL} ) {    # get var
                 if ( exists $h->{VALTYPE} and $h->{VALTYPE} eq 'bool' ) {
@@ -3117,7 +3114,7 @@ EOSHH
                         herror("Can't unset '$key'");
                         return;
                     }
-                    if ( $SettingOpts == TRUE ) {
+                    if ( $SettingOpts ) {
                         if ( exists $h->{VAL} ) {    # set variable
                             my $val = $h->{VAL};
                             if (    exists $h->{VALTYPE}
@@ -3189,7 +3186,7 @@ EOSHH
                     }
                 }    #  if (exists $h->{VAR})
                 else {
-                    if ( $SettingOpts == TRUE ) {
+                    if ( $SettingOpts ) {
                         if ( exists $h->{SETSUB} ) {
                             $h->{SETSUB}->( $opth->{$key} );
                         }
@@ -3350,7 +3347,7 @@ EOSHH
             $Display = TRUE unless exists $h->{nodisplay};
         }
         if ( exists $h->{batch} ) {
-            if ($Hexdens::SettingOpts == TRUE)  {
+            if ($Hexdens::SettingOpts)  {
                 $BatchFile = $h->{batch};
                 $RunShell  = TRUE;
             }
@@ -3361,7 +3358,7 @@ EOSHH
                 or exists $h->{i}
                 or exists $h->{batch}
                 or exists $h->{demo}
-                or $RunShell == TRUE )
+                or $RunShell )
           )
         {
             $RunShell = TRUE;    # now go straight to interactive mode.
@@ -3540,7 +3537,7 @@ sub show_short_help {
     foreach (@lines) {
         if (/^OPTIONS/) { $flag = TRUE; next; }
         last if /^REQUIREMENT/;
-        if ( $flag == TRUE && not /^\s*$/ ) {
+        if ( $flag && not /^\s*$/ ) {
             print $_, "\n";
         }
     }
@@ -3652,8 +3649,8 @@ sub polygon_path_proc {
 
 # Procedure that fills a polygon, with or without a border.
 sub polygon_fill_proc {
-    return 'polystfill' if $PolyBorder == TRUE;
-    return 'polyfill'   if $PolyBorder == FALSE;
+    return 'polystfill' if $PolyBorder;
+    return 'polyfill'   if !$PolyBorder;
     die "\$PolyBorder must be set to '0' or '1', not '$PolyBorder'";
 }
 
@@ -3891,19 +3888,19 @@ sub process_data_file_line {
         $DXlo = $DXhi = $DYlo = $DYhi = undef;
         $HaveTwoColData = FALSE;
 
-	if ( $DetectDataFormat == TRUE) {
+	if ( $DetectDataFormat) {
 	    $data_file_format = detect_data_file_format($file);
 	    if ($data_file_format eq 'unknown') {
 		herror("Can't understand data format in '$file'.");
 		return;
 	    }
 	}
-        if ( $GridDataFile == TRUE or
-	     ($DetectDataFormat == TRUE and $data_file_format eq 'grided_data'  ) ) {
+        if ( $GridDataFile or
+	     ($DetectDataFormat and $data_file_format eq 'grided_data'  ) ) {
             read_data_inner_grid($file);
 	    $is_grid = TRUE;
         }
-        elsif ( $DetectDataFormat == TRUE and $data_file_format eq 'single_col_data'  ) {
+        elsif ( $DetectDataFormat and $data_file_format eq 'single_col_data'  ) {
             herror "Single column data format not yet supported.";
             return undef;
         }
@@ -3969,7 +3966,7 @@ sub process_data_file_line {
             $max_v = $V[$i] if $V[$i] > $max_v;
             $min_v = $V[$i] if $V[$i] < $min_v;
         }
-        if ( $AutoLength == TRUE and $SameUnits == TRUE and $min_dist <= 0 ) {
+        if ( $AutoLength and $SameUnits and $min_dist <= 0 ) {
             herror("Can't find distance between points automatically");
             iexit(0);
         }
@@ -4010,9 +4007,9 @@ sub process_data_file_line {
         $xside //= $side;    # x and y side lengths default to the side length
         $yside //= $side;
         ( $xside, $yside ) = ( 1, 1 ) if $is_grid;
-        if ( $AutoLength == TRUE ) {
+        if ( $AutoLength ) {
             if ( $NumberOfSides == 4 ) {
-                if ( $SameUnits == TRUE ) {
+                if ( $SameUnits ) {
                     $side = sqrt($min_dist);
                 }
                 else {
@@ -4026,13 +4023,13 @@ sub process_data_file_line {
                 $side = sqrt($min_dist) / 2;
             }
         }
-        ( $xside, $yside ) = ( $side, $side ) if $SameUnits == TRUE;
+        ( $xside, $yside ) = ( $side, $side ) if $SameUnits;
         return ( $side, $xside, $yside );
     }
 
     sub set_window_coordinates {
         $Xlo = 0;
-        if ( $SameUnits == TRUE and $NumberOfSides == 6 ) {
+        if ( $SameUnits and $NumberOfSides == 6 ) {
             { $Xhi = 2 / sqrt(3); }
         }
         else { $Xhi = $AspectRatio; }
@@ -4058,7 +4055,7 @@ sub process_data_file_line {
 
     sub do_norming {
         if (   $DataNorming eq 'linear'
-            or $DataTransformPower == TRUE )
+            or $DataTransformPower == 1 )
         {
             verbose "Doing linear norming.";
             return norm_linear();
@@ -4148,8 +4145,8 @@ sub process_data_file_line {
 	  $y = $Ys[$i];
 	  $x = data_to_window_transform_x($x);
 	  $y = data_to_window_transform_y($y);
-	  if ( $NumberPoly == TRUE ) {
-	      if ( $ShowNormalized == TRUE ) {
+	  if ( $NumberPoly ) {
+	      if ( $ShowNormalized ) {
 		$str .= pshexn( $x, $y, $b[$i], $nlin[$i] );
 	      }
 	      else {
@@ -4621,11 +4618,11 @@ EOPAP
 sub real_show {
     my $x = shift;
     my ( $s, $flag ) = format_real( $x, $KeyDigits, $ExponentLimit );
-    if ( $flag == FALSE ) {
+    if ( !$flag ) {
         return "($s) show";
     }
     else {
-        if ( $LatexNumbers == TRUE ) {
+        if ( $LatexNumbers ) {
             return sci_not_latex($s);
         }
         else {
@@ -4640,7 +4637,7 @@ sub sci_not_native {
     my $n = shift;
     my ( $mant, $exp ) = split( 'e', $n );
     my $pe = sprintf( "%d", $exp );
-    if ( $DotForTimes == TRUE ) {
+    if ( $DotForTimes ) {
         return "($mant) ($pe) drawscinotdot";
     }
     else {
@@ -4676,7 +4673,7 @@ sub pshexn {
     $str =~ s/e0/e/g;
     $str =~ s/e\-0/e\-/g;
     $str =~ s/0e/e/g;
-    $str = '' if $str == 0 and $NumberPolyZero == TRUE;
+    $str = '' if $str == 0 and $NumberPolyZero;
     my $string;
 
     if ( $str =~ /e/ ) {
@@ -4692,7 +4689,7 @@ sub pshexn {
 sub make_xticks {
     my ($x);
     my $s = '';
-    return $s unless $BTickDraw == TRUE || $TTickDraw == TRUE;
+    return $s unless $BTickDraw || $TTickDraw;
     my ( $lbound, $hbound ) = ( $LBound, $HBound );
     $lbound = 'auto';
     $hbound = 'auto';
@@ -4720,29 +4717,29 @@ sub make_xticks {
         $xshow = $sxticks[$i];
 
         # adjust end ticks a bit
-        if ( $TicksShiftOuter == TRUE ) {
+        if ( $TicksShiftOuter ) {
             $xlpos = "$x rtickfontheight 2 div sub" if $i == $nticks - 1;
             $xlpos = "$x rtickfontheight 2 div add" if $i == 0;
         }
         $x = 0 if abs($x) < $ZeroAbs;
-        $s .= "($xshow) $xlpos yblo $xpos yblo drawbtick\n" if $BTickDraw == TRUE;
-        $s .= "($xshow) $xlpos ybhi $xpos ybhi drawttick\n" if $TTickDraw == TRUE;
+        $s .= "($xshow) $xlpos yblo $xpos yblo drawbtick\n" if $BTickDraw;
+        $s .= "($xshow) $xlpos ybhi $xpos ybhi drawttick\n" if $TTickDraw;
     }
     return $s;
 
     # Looks Like following is not used !!
     $x = $XTickStart;
     for ( ; ; ) {
-        $s .= "($x) $x yblo  drawbtick\n" if $BTickDraw == TRUE;
-        $s .= "($x) $x ybhi  drawttick\n" if $TTickDraw == TRUE;
+        $s .= "($x) $x yblo  drawbtick\n" if $BTickDraw;
+        $s .= "($x) $x ybhi  drawttick\n" if $TTickDraw;
         $x -= $XTickInt;
         last if $x < $Xlo;
     }
     $x = $XTickStart + $XTickInt;
     for ( ; ; ) {
         last if $x > $Xhi;
-        $s .= "($x) $x yblo  drawbtick\n" if $BTickDraw == TRUE;
-        $s .= "($x) $x ybhi  drawttick\n" if $TTickDraw == TRUE;
+        $s .= "($x) $x yblo  drawbtick\n" if $BTickDraw;
+        $s .= "($x) $x ybhi  drawttick\n" if $TTickDraw;
         $x += $XTickInt;
     }
     return $s;
@@ -4751,7 +4748,7 @@ sub make_xticks {
 sub make_yticks {
     my ( $y, $ypos, $ylpos );
     my $s = '';
-    return $s unless $LTickDraw == TRUE || $RTickDraw == TRUE;
+    return $s unless $LTickDraw || $RTickDraw;
     my @syticks = auto_ticks( $DYlo, $DYhi, $LBound, $HBound, $TickInterval,
         \@MagicIntervals, \@Divisions );
     my @yticks;
@@ -4776,29 +4773,29 @@ sub make_yticks {
         $yshow = $syticks[$i];
 
         # adjust end ticks a bit
-        if ( $TicksShiftOuter == TRUE ) {
+        if ( $TicksShiftOuter ) {
             $ylpos = "$y rtickfontheight 2 div sub" if $i == $nticks - 1;
             $ylpos = "$y rtickfontheight 2 div add" if $i == 0;
         }
         $y = 0 if abs($y) < $ZeroAbs;
-        $s .= "($yshow) xblo $ylpos xblo $ypos drawltick\n" if $LTickDraw == TRUE;
-        $s .= "($yshow) xbhi $ylpos xbhi $ypos drawrtick\n" if $RTickDraw == TRUE;
+        $s .= "($yshow) xblo $ylpos xblo $ypos drawltick\n" if $LTickDraw;
+        $s .= "($yshow) xbhi $ylpos xbhi $ypos drawrtick\n" if $RTickDraw;
     }
     return $s;
 
     # Looks Like following is not used !!
     $y = $YTickStart;
     for ( ; ; ) {
-        $s .= "($y)  xblo $y drawltick\n" if $LTickDraw == TRUE;
-        $s .= "($y) xbhi $y  drawrtick\n" if $RTickDraw == TRUE;
+        $s .= "($y)  xblo $y drawltick\n" if $LTickDraw;
+        $s .= "($y) xbhi $y  drawrtick\n" if $RTickDraw;
         $y -= $YTickInt;
         last if $y < $Ylo;
     }
     $y = $YTickStart + $YTickInt;
     for ( ; ; ) {
         last if $y > $Yhi;
-        $s .= "($y) xblo $y  drawltick\n" if $LTickDraw == TRUE;
-        $s .= "($y) xbhi $y  drawrtick\n" if $RTickDraw == TRUE;
+        $s .= "($y) xblo $y  drawltick\n" if $LTickDraw;
+        $s .= "($y) xbhi $y  drawrtick\n" if $RTickDraw;
         $y += $YTickInt;
     }
     return $s;
@@ -4812,7 +4809,7 @@ sub make_key_color_boxes {
     my @kc = ( 0 .. $NumKeyBars );    # color
     for my $i ( 0 .. $NumKeyBars - 1 ) {
         $kc[$i] /= ( $NumKeyBars - 1 );
-        $kc[$i] = scale_transform( $kc[$i] ) if $UseColTrans == TRUE;
+        $kc[$i] = scale_transform( $kc[$i] ) if $UseColTrans;
         $kb[$i] /= $NumKeyBars - 1;
 
         $kb[$i] = inv_norm_power( $kb[$i] );
@@ -4822,7 +4819,7 @@ sub make_key_color_boxes {
     for my $i ( 0 .. $NumKeyBars - 1 ) {
         $val = '';
 
-        $val = real_show( $kb[$i] ) if $i % $KeyLabelSkip == FALSE;
+        $val = real_show( $kb[$i] ) if $i % $KeyLabelSkip == 0;
 
         # To move text left side of key, we need to know its width.
         # For this, we need a routine like drawscinot that computes the
@@ -4851,8 +4848,8 @@ EOK
 
 sub draw_axes {
     my $s = '';
-    $s .= "drawxaxis\n" if $XAxis == TRUE;
-    $s .= "drawyaxis\n" if $YAxis == TRUE;
+    $s .= "drawxaxis\n" if $XAxis;
+    $s .= "drawyaxis\n" if $YAxis;
     return $s;
 }
 
@@ -6196,7 +6193,7 @@ sub get_kdialog_openfilename {
     sub create_interspersed_postscript {
         $keycolorboxes_com = $drawkey_com = '';
         # Two-column data has no values to show in a key.
-        my $draw_key = $DrawKey == TRUE && !$HaveTwoColData;
+        my $draw_key = $DrawKey && !$HaveTwoColData;
         $keycolorboxes_com = make_key_color_boxes() if $draw_key;
         $drawkey_com = 'drawkey' if $draw_key;
         $trihex_com = $alltrihex_com = '';
@@ -6206,7 +6203,7 @@ sub get_kdialog_openfilename {
         if ( $TriHexDraw == 2 ) {
             $alltrihex_com = 'alltrihex';
         }
-        if ( $LandScape == TRUE ) {
+        if ( $LandScape ) {
             $landscape_com = make_landscape_com();
         }
         else {
@@ -6241,7 +6238,7 @@ sub get_kdialog_openfilename {
         $sh     = $YLabelYOffset;
 
         if ( $YLabel ne '' ) {
-            if ( $RotateYLabel == TRUE ) {
+            if ( $RotateYLabel ) {
                 $ylabel = print_to_left_rot(
                     ( ( 1 - $sh ) * $YBlo + ( 1 + $sh ) * $Yhi ) / 2,
                     $XBlo - ( $boxwidth * $YLabelXOffset * $FontScale ),
@@ -6260,7 +6257,7 @@ sub get_kdialog_openfilename {
     sub make_entire_postscript_file {
         my ($header) = @_;
 	my $drawframe = '';
-	$drawframe = 'drawframe' if $FrameDraw == TRUE;
+	$drawframe = 'drawframe' if $FrameDraw;
         my $string = <<"EPS";
 $prolog
 $alltrihex_com
@@ -6344,7 +6341,7 @@ sub write_output {
     my $outfile;    # the file written
     verbose "Writing $PSFormat output...";
     $header->{bbox} = '';
-    if ( $WriteBBox == TRUE or $PSFormat eq 'eps' or $PSFormat eq 'pdf' ) {
+    if ( $WriteBBox or $PSFormat eq 'eps' or $PSFormat eq 'pdf' ) {
         if ( not defined $PostScriptInterpreter
             or $PostScriptInterpreter eq '' )
         {
@@ -6401,7 +6398,7 @@ sub write_output {
             $outline[$i] = join( " ", @bnums );
 
             $header->{whitebox} = '';
-            if ( $WhiteBoxDraw == TRUE ) {
+            if ( $WhiteBoxDraw ) {
                 $header->{whitebox} = <<"WHITEEOL";
                        % draw white box to keep foreign bbox from clobbering margins
 		       gsave
@@ -6417,7 +6414,7 @@ sub write_output {
                        grestore
 
 WHITEEOL
-            }    # end  if ($WhiteBoxDraw == TRUE)
+            }    # end  if ($WhiteBoxDraw)
         }
         $header->{bbox}      = "\n" . $outline[0] . "\n" . $outline[1];
         $header->{pagesize}  = "\n";
@@ -6454,14 +6451,14 @@ WHITEEOL
               . "-sOutputFile=\"$outfile\" -sDEVICE=pdfwrite -dDEVICEWIDTHPOINTS=$xwidth "
               . "-dDEVICEHEIGHTPOINTS=$ywidth \"$files->{ps}.tmp\"";
             verbosesys $com;
-            if ( $LatexRun == TRUE ) {
+            if ( $LatexRun ) {
                 $com = "$PdfToIpe \"$files->{pdf}\" &> /dev/null";
                 verbosesys $com;
                 $com = "$IpeToIpe -pdf \"$files->{ipe}\" &> /dev/null";
                 verbosesys $com;
             }
         }
-    } # end   if ( $WriteBBox == TRUE or $PSFormat eq  'eps' or $PSFormat eq  'pdf' )
+    } # end   if ( $WriteBBox or $PSFormat eq  'eps' or $PSFormat eq  'pdf' )
     else {
         $outfile = $files->{ps};
         verbose "Writing plain PostScript file $outfile.";
@@ -7568,7 +7565,7 @@ quickly.
 =cut
 
 sub make_viewer_opts {
-    if ( $ViewerScale == TRUE or $Viewer eq 'xpdf' ) {
+    if ( $ViewerScale or $Viewer eq 'xpdf' ) {
         return '';
     }
     my $opts = $ViewerScaleOpt;
@@ -7593,7 +7590,7 @@ our ( $XpdfServerId, $XpdfServerCount, $ViewerFile ) = ( undef, 0, undef );
 # viewer even if one is showing the file (command startviewer).
 sub show_plot {
     my ( $file, $new ) = @_;
-    return unless defined $Display and $Display == TRUE;
+    return unless defined $Display and $Display;
     if ( not defined $file ) {
         herror("No output file to view.");
         return;
@@ -7605,7 +7602,7 @@ sub show_plot {
 
 sub show_plot_xpdf {
     my ( $file, $new ) = @_;
-    if ( not defined $XpdfServerId or $HoldView == FALSE or $new ) {
+    if ( not defined $XpdfServerId or !$HoldView or $new ) {
         $XpdfServerId = $$ . ( $XpdfServerCount++ ? "-$XpdfServerCount" : '' );
     }
     my $viewercmd = "$XpdfExe $XpdfOpts";
@@ -7624,7 +7621,7 @@ sub show_plot_gv {
         kill( 'HUP', $ViewerPid );
         return;
     }
-    if ( gv_is_running() and $HoldView == TRUE ) {
+    if ( gv_is_running() and $HoldView ) {
         verbose "Closing gv (pid $ViewerPid).";
         kill( 'TERM', $ViewerPid );
     }
@@ -7673,12 +7670,12 @@ sub do_all_examples {
     }
     $SIG{INT} = sub { $stop = TRUE; };
     for ( $i = 1 ; $i < $n + 1 ; $i++ ) {
-        last if $stop == TRUE;
+        last if $stop;
         do_example( $i, 1, 'allexampleout' );
-        last if $stop == TRUE;
+        last if $stop;
 	verbose "Wrote example $i.";
-        last if $stop == TRUE;
-        if ( $DoAllExamples == FALSE ) {
+        last if $stop;
+        if ( $DoAllExamples == 0 ) {
             print "example $i/$n: hit enter (or 'q' to quit, or 'b' to go back)\n";
             my $line = <STDIN>; # using <> alone breaks things
             $i-=2 if $line =~ /b/ and $i > 1;
@@ -7707,7 +7704,7 @@ sub plot_or_replot {
         $HaveData = FALSE;
     }
     my $res = 1;
-    if ( defined $HaveData and $HaveData == TRUE ) {
+    if ( defined $HaveData and $HaveData ) {
         set_window_coordinates();
     }
     else {
@@ -7717,7 +7714,7 @@ sub plot_or_replot {
     if (not $HaveTwoColData) {
         return unless  do_norming();
     }
-    all_scale_transform() if $UseColTrans == TRUE and $HaveTwoColData == FALSE;
+    all_scale_transform() if $UseColTrans and !$HaveTwoColData;
     my $outfilebase;
     if (defined $Outfile) {
         $outfilebase = strip_file_suffix($Outfile); }
@@ -7741,7 +7738,7 @@ sub process_command_line_files {
 if ( defined $RunTests ) {
     run_test_suite($RunTests);
 }
-elsif ( $RunShell == TRUE ) {
+elsif ( $RunShell ) {
     Shell::run_shell();
 }
 elsif ( defined $ExampleNumber ) { do_examples(); }

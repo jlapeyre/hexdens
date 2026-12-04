@@ -3553,12 +3553,6 @@ our ( $Xlo,  $Xhi,  $Ylo,  $Yhi );     # 'window' units
 our ( $DXlo, $DXhi, $DYlo, $DYhi );    # limits in  physical data units
 our ( $XBlo, $XBhi, $YBlo, $YBhi );    # with padding
 
-######################################
-
-# ps command to switch colors; ps procedure to
-# draw polygon; ps procedure for filling polygon
-our ( $SetDensityColor, $Polypath, $WhichFill );
-
 sub strip_spaces {
     my ($s) = @_;
     $s =~ s/^\s+//;
@@ -3681,51 +3675,33 @@ sub check_if_software_is_installed {
  }
 }
 
-# set_polygon_params() Some parameters set by the user
-# just select a postscript procedure. Do this here.
-# The strings that are set here are postscript commands or procedures.
-sub set_polygon_params {
-    if ( $ColorMap eq 'hue' ) {
-        $SetDensityColor = " $Saturation $Brightness sethsbcolor";
-    }
-    elsif ( $ColorMap eq 'gray' ) {
-        $SetDensityColor = "setgray";
-    }
-    elsif ( $ColorMap eq 'saturation' ) {
-        $SetDensityColor = " $Hue exch $Brightness sethsbcolor ";
-    }
-    elsif ( $ColorMap eq 'brightness' ) {
-        $SetDensityColor = " $Hue exch $Saturation exch sethsbcolor ";
-    }
-    elsif ( $ColorMap eq 'satbright' ) {
-        $SetDensityColor = " $Hue exch dup sethsbcolor ";
-    }
-    if ( $NumberOfSides == 6 ) {
-        $Polypath = 'hexpoly';
-    }
-    elsif ( $NumberOfSides == 3 ) {
-        $Polypath = 'trianglepoly';
-    }
-    elsif ( $NumberOfSides == 4 ) {
-        $Polypath = 'squarepoly';
+# These return PostScript code or procedure names, chosen by settings.
 
-    }
-    elsif ( $NumberOfSides == 0 ) {
-        $Polypath = 'circlepoly';
-    }
-    else {
-        die "Only polygons with 3,4, or 6 sides are supported.";
-    }
-    if ( $PolyBorder == TRUE ) {
-        $WhichFill = 'polystfill';
-    }
-    elsif ( $PolyBorder == FALSE ) {
-        $WhichFill = 'polyfill';
-    }
-    else {
-        die "\$WhichFill must be set to '0' or '1', not '$WhichFill'";
-    }
-}    # end sub set_polygon_params {
+# Command that sets the fill color from a value on the stack.
+sub density_color_com {
+    return " $Saturation $Brightness sethsbcolor"       if $ColorMap eq 'hue';
+    return "setgray"                                    if $ColorMap eq 'gray';
+    return " $Hue exch $Brightness sethsbcolor "        if $ColorMap eq 'saturation';
+    return " $Hue exch $Saturation exch sethsbcolor "   if $ColorMap eq 'brightness';
+    return " $Hue exch dup sethsbcolor "                if $ColorMap eq 'satbright';
+    die "Unknown color map '$ColorMap'.\n";
+}
+
+# Procedure that draws one polygon (or circle).
+sub polygon_path_proc {
+    return 'hexpoly'      if $NumberOfSides == 6;
+    return 'trianglepoly' if $NumberOfSides == 3;
+    return 'squarepoly'   if $NumberOfSides == 4;
+    return 'circlepoly'   if $NumberOfSides == 0;
+    die "Only polygons with 3,4, or 6 sides are supported.";
+}
+
+# Procedure that fills a polygon, with or without a border.
+sub polygon_fill_proc {
+    return 'polystfill' if $PolyBorder == TRUE;
+    return 'polyfill'   if $PolyBorder == FALSE;
+    die "\$PolyBorder must be set to '0' or '1', not '$PolyBorder'";
+}
 
 #=====================================================================================#
 #  SECTION                                                                            #
@@ -4939,6 +4915,7 @@ sub make_yticks {
 
 sub make_key_color_boxes {
     my $s = '';
+    my $set_color = density_color_com();
     my ( $i, $val );
     my @kb = ( 0 .. $NumKeyBars );    # numerical value
     my @kc = ( 0 .. $NumKeyBars );    # color
@@ -4970,7 +4947,7 @@ sub make_key_color_boxes {
  keywidth 0 rlineto
  0 keybarheight neg rlineto
  closepath
- $kc[$i]  $SetDensityColor
+ $kc[$i]  $set_color
  gsave
  fill
  grestore
@@ -6482,7 +6459,6 @@ EPS
 # Create nearly all the postscript code. Returns the PostScript header,
 # which write_output() needs.
 sub prepare_ps_file {
-    set_polygon_params();
     setup_mixed_fonts();
     my $header = new_ps_header();
     create_interspersed_postscript();
@@ -6681,6 +6657,9 @@ sub make_prolog {
 #    my $yhi_in_window_coords = data_to_window_transform_y($YBhi);
     my $x_eq_0_in_window_coords = data_to_window_transform_x(0);
     my $y_eq_0_in_window_coords = data_to_window_transform_y(0);
+    my $set_color    = density_color_com();
+    my $polygon_path = polygon_path_proc();
+    my $polygon_fill = polygon_fill_proc();
 
 ### A very long string follows
     $string = <<"TOPEOL";
@@ -6729,7 +6708,7 @@ $landscape_com
 /polyrotationtwo $Rotation2 def
 % choose which polygon to draw
 /whichpoly {
-     $Polypath
+     $polygon_path
 } bind def
 
 
@@ -6747,7 +6726,7 @@ $landscape_com
 % choose painting method
 % fill or fill-and-stroke
 /polypaint {
-    $WhichFill
+    $polygon_fill
 }  def
 
 
@@ -6824,7 +6803,7 @@ $font_declarations_com
 
 % choose one of setgray or sethsbcolor
 /polyfill {
-    $SetDensityColor
+    $set_color
     fill
 } bind def
 
@@ -6832,7 +6811,7 @@ $font_declarations_com
 /Spolystfill {
     gsave
     currentpoint translate
-    $SetDensityColor
+    $set_color
     hexpoly ufill
     0 setgray
     hexpoly ustroke

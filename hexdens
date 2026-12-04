@@ -6539,7 +6539,8 @@ sub write_output {
                 if ( $ox1 < 0 or $oy1 < 0 ) {
                     verbose(
                         "Plot too big, rescaling PlotWidth from $PlotWidth.");
-                    $PlotWidth *= 0.9;
+                    # Shrink the plot for this output only; the setting is restored on return.
+                    local $PlotWidth = $PlotWidth * 0.9;
                     my $new_header = prepare_ps_file();
                     write_output( $new_header, $files );
                     return undef;
@@ -8415,7 +8416,7 @@ EOF2
 # Plots go through ghostscript for eps and pdf. Skipped if gs is not installed.
 sub test_ghostscript {
   SKIP: {
-        skip 'ghostscript (gs) not found', 3 unless Hexdens::ourwhich('gs');
+        skip 'ghostscript (gs) not found', 5 unless Hexdens::ourwhich('gs');
         my $dir = tempdir( CLEANUP => 1 );
         run_hexdens( $dir, '-eps', '-ex', 1 );
         like( slurp("$dir/ex1.eps") // '', qr/^%%BoundingBox: [\d.]+ [\d.]+ [\d.]+ [\d.]+$/m, 'eps has a bounding box' );
@@ -8423,6 +8424,12 @@ sub test_ghostscript {
         my $pdf = slurp("$dir/ex1.pdf") // '';
         like( $pdf, qr/^%PDF-/, 'pdf written' );
         ok( length($pdf) > 1000, 'pdf is not empty' );
+
+        # A plot too big for the page is shrunk, but the setting is not changed.
+        spew( "$dir/b", "set nodisplay\nset eps\nset plotwidth 40\nplot sq1.dat\nshow plotwidth\nexit\n" );
+        my ( $st, $out ) = run_hexdens( $dir, '-batch', 'b' );
+        like( slurp("$dir/sq1.dat.eps") // '', qr/^%%BoundingBox: 0 0 /m, 'big plot written' );
+        like( $out, qr/^PlotWidth = 40 /m, 'shrinking a big plot does not change plotwidth' );
     }
 }
 

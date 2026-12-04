@@ -4,6 +4,15 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.37 (2026-12-04)
+
+Plots are unchanged.
+
+* Explain the end test of the tick mark loop (it was marked "use < end or <=
+  end ?"); it is correct, and a test now checks it.
+* Fix a call to a function that does not exist (`array`) in the tick code,
+  reached only when fewer than two ticks are computed.
+
 ## 0.36 (2026-12-04)
 
 Code cleanup. Plots are unchanged.

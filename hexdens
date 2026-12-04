@@ -1448,7 +1448,6 @@ sub Shell::command_completion_function {
                 return;
             }
             &Hexdens::do_example($_[0], 'view');
-            $Hexdens::Outfile = undef;
         },
         'man'  => sub { &Hexdens::show_man_page();  undef; },
         'html' => sub { &Hexdens::show_html_page(); undef; },
@@ -2221,6 +2220,7 @@ our $Initfilename = '.hexdens';
 our $Infile;    # data file name
 our $ScriptName = $0;
 our $RunTests;    # set by -test or -generatetest
+our $LastOutfile;    # the plot file most recently written, for the viewer
 
 =for comment
   This prints some messages if the user has selected verbose mode.
@@ -4441,8 +4441,8 @@ sub do_example {
     my $com = "$ScriptName $dis $args -outfile $outbase $name";
     print "$com\n";
     verbosesys $com;
-    $Outfile = $outbase;
-    print "ex " . ( $n + 1 ) . ": plot file $Outfile\n";
+    $LastOutfile = $outbase;
+    print "ex " . ( $n + 1 ) . ": plot file $LastOutfile\n";
     if ( defined $view and $view eq 'view' ) {
         check_viewer();
         $ViewerStarted = undef;
@@ -6500,6 +6500,7 @@ seem to be useful. In converting the eps to pdf, the gs arguments -dDEVICEWIDTHP
 
 sub write_output {
     my ( $header, $files ) = @_;
+    my $outfile;    # the file written
     verbose "Writing $PSFormat output...";
     $header->{bbox} = '';
     if ( $WriteBBox == TRUE or $PSFormat eq 'eps' or $PSFormat eq 'pdf' ) {
@@ -6584,8 +6585,8 @@ WHITEEOL
         verbose "PSFormat is $PSFormat.";
         if ( $PSFormat eq 'ps' ) {
             set_prolog_string($header);
-            $Outfile = $files->{ps};
-            print_ps_file( $Outfile, $header );
+            $outfile = $files->{ps};
+            print_ps_file( $outfile, $header );
         }
         if ( $PSFormat eq 'eps' or $PSFormat eq 'pdf' ) {
             verbose "PostScript Pass 2, writing eps.";
@@ -6598,8 +6599,8 @@ WHITEEOL
             $header->{paper}     = '';
             set_prolog_string($header);
             if ( $PSFormat eq 'eps' ) {
-                $Outfile = $files->{eps};
-                print_ps_file( $Outfile, $header );
+                $outfile = $files->{eps};
+                print_ps_file( $outfile, $header );
             }
             else {    # for pdf file
                 print_ps_file( "$files->{ps}.tmp", $header );
@@ -6608,10 +6609,10 @@ WHITEEOL
         if ( $PSFormat eq 'pdf' ) {
             verbose "PostScript Pass 3, writing pdf.";
             verbose "Plot translation for pdf: $header->{translate}.";
-            $Outfile = $files->{pdf};
+            $outfile = $files->{pdf};
             my $com =
 "$PostScriptInterpreter -q -dBATCH -dNOPAUSE -sFONTPATH='$FontPath' $PostScriptInterpreterOptions "
-              . "-sOutputFile=\"$Outfile\" -sDEVICE=pdfwrite -dDEVICEWIDTHPOINTS=$xwidth "
+              . "-sOutputFile=\"$outfile\" -sDEVICE=pdfwrite -dDEVICEWIDTHPOINTS=$xwidth "
               . "-dDEVICEHEIGHTPOINTS=$ywidth \"$files->{ps}.tmp\"";
             verbosesys $com;
             if ( $LatexRun == TRUE ) {
@@ -6623,12 +6624,13 @@ WHITEEOL
         }
     } # end   if ( $WriteBBox == TRUE or $PSFormat eq  'eps' or $PSFormat eq  'pdf' )
     else {
-        $Outfile = $files->{ps};
-        verbose "Writing plain PostScript file $Outfile.";
-        print_ps_file( $Outfile, $header );
+        $outfile = $files->{ps};
+        verbose "Writing plain PostScript file $outfile.";
+        print_ps_file( $outfile, $header );
     }
     verbosesys "rm -f \"$files->{ps}" . ".tmp\"";
-    signal_viewer($Outfile);
+    $LastOutfile = $outfile;
+    signal_viewer($outfile);
 
     # end of program
 }
@@ -7830,8 +7832,8 @@ sub do_examples {
     setup_example_plots();
     do_example( $ExampleNumber, 'noview' );
     if ( defined $Display and $Display == TRUE ) {
-        verbose "$GvExe $GvOpts $Outfile.";
-        launch_viewer($Outfile);
+        verbose "$GvExe $GvOpts $LastOutfile.";
+        launch_viewer($LastOutfile);
     }
 }
 
@@ -7862,7 +7864,6 @@ sub do_all_examples {
         else { sleep $DoAllExamples; }
     }
     $SIG{INT} = undef;
-    $Outfile = undef;    # so subsequent plots recompute Outfile
 }
 
 sub check_viewer {
@@ -7880,7 +7881,7 @@ sub check_viewer {
             verbose "Checking if viewer already exists: result $exists.\n";
             return if $exists;
         }
-        launch_viewer($Outfile);
+        launch_viewer($LastOutfile);
         $ViewerStarted = TRUE;
     }
 }
@@ -7900,7 +7901,6 @@ sub plot_or_replot {
     if ( $input_filename =~ /\w/ ) {
         $Infile   = $input_filename;
         $HaveData = FALSE;
-#        $Outfile  = undef;          # not sure if this will break something else YES it will BROKE
     }
     my $res = 1;
     if ( defined $HaveData and $HaveData == TRUE ) {
@@ -8349,6 +8349,13 @@ sub test_outfile_suffix {
         is_deeply( \@files, [$want], "$label writes $want" );
         like( slurp("$d/$want") // '', $content, "$want has the right format" );
     }
+    # Each plot is named after its own data file, not the previous one.
+    my $d = "$dir/two_files";
+    mkdir $d;
+    system("cp '$dir/tr1.dat' '$d/a.dat'; cp '$dir/tr1.dat' '$d/b.dat'");
+    spew( "$d/b", "set nodisplay\nset ps\nset tri\nplot a.dat\nplot b.dat\nexit\n" );
+    run_hexdens( $d, '-batch', 'b' );
+    ok( -e "$d/a.dat.ps" && -e "$d/b.dat.ps", 'second plot in a session is named after its data file' );
 }
 
 # Plots go through ghostscript for eps and pdf. Skipped if gs is not installed.

@@ -114,16 +114,22 @@ to be C<1.0>
 
 =head2 Why another plotting program?
 
-=over 1
+=over 4
 
-=item 1   I could not find a program that can make a density plot of hexagonal tiles on
+=item 1.
+
+I could not find a program that can make a density plot of hexagonal tiles on
 a triangular lattice.
 
-=item 2 The method of producing plots is different from most
+=item 2.
+
+The method of producing plots is different from most
 other methods. For instance, gnuplot's pm3d can be applied
 in more cases, but produces an essentially different plot.
 
-=item 3 To produce PostScript plots, hexdens requires only a
+=item 3.
+
+To produce PostScript plots, hexdens requires only a
 standard perl installation, which is present on all Linux
 and nearly all Unix machines.  (But you probably want to
 generate eps or pdf, in which case ghostscript is required,

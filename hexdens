@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.36';
+our $VERSION = '0.37';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -76,7 +76,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.36 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.37 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -7292,7 +7292,9 @@ sub auto_ticks {
         $end += $tick_interval;
     }
 
-    #  use < end or <= end ?
+    # Ticks from $start up to and including $end. Compare with $end plus half an
+    # interval, not <= $end: repeated addition of $tick_interval can land just
+    # above $end (e.g. 0.3 * 6) and lose the last tick.
     for (
         $i = $start ;
         $i < $end + ( $tick_interval / 2.0 ) ;
@@ -7303,7 +7305,7 @@ sub auto_ticks {
     }
 
     if ( scalar(@ticks) < 2 ) {
-        @ticks = array( ( ( $lower - $lower * 1.0e-7 ), $lower ) );
+        @ticks = ( $lower - $lower * 1.0e-7, $lower );
     }
     if ( $bound_low eq 'fit' ) {
         $ticks[0] = $lower;
@@ -7959,6 +7961,12 @@ sub test_math_and_color {
         [ [ 0, 100, 5 ], [25] ],
         [ [ -3, 7, 4 ],  [5] ],
     );
+    my $u = 7 * 0.7;
+    my @t = Hexdens::auto_ticks( 0, $u, 0, $u, 0.7, [], [] );
+    is( scalar(@t), 8, 'auto_ticks keeps the last tick despite round-off' );
+    ok( abs( $t[-1] - $u ) < 1e-9, 'auto_ticks last tick is the upper bound' );
+    is_approx( [ Hexdens::auto_ticks( 5, 5, 5, 5, 1, [], [] ) ], [ 5 - 5e-7, 5 ],
+        'auto_ticks with equal bounds gives two ticks' );
 }
 
 sub test_data_reading {

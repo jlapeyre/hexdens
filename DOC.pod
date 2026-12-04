@@ -47,7 +47,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.28 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.29 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -1032,11 +1032,15 @@ B<-version>
 print hexdens version number. Exit if not in interactive mode.
 
 B<-test>
-run the test suite. requires first running B<-generatetest> with a good copy of hexdens.
+run the test suite and exit. The tests are stored in this file, after C<__DATA__>.
+They check internal functions, command line and batch mode behavior, and that the
+example plots are unchanged. The output is in TAP format, and the exit status is the
+number of failed tests. Known bugs are reported as TODO tests, which do not count
+as failures. Tests run in temporary directories, so no files are left behind.
 
 B<-generatetest>
-generate the test suite. Subsequent testing with `hexdens -test` will compare output
-to the generated files.
+print new reference hashes of the example plots, for pasting into the test suite
+after an intended change to the plots.
 
 =for trihelp options stop
 

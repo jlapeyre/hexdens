@@ -4,6 +4,17 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.29 (2026-12-04)
+
+New test suite. Plotting behavior is unchanged.
+
+* Replace the old `-test`, which compared against files that were not in the
+  repository and mostly failed, with a Test::More suite stored in the script after
+  `__DATA__`. It has snapshots of all example plots, unit tests, command line and
+  batch mode tests, and eps/pdf tests through ghostscript.
+* `-generatetest` now prints new snapshot hashes for the suite.
+* Known bugs are recorded as TODO tests.
+
 ## 0.28 (2026-12-04)
 
 Repository cleanup. Plotting behavior is unchanged.

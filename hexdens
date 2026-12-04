@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.28';
+our $VERSION = '0.29';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -81,7 +81,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.28 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.29 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -1066,11 +1066,15 @@ B<-version>
 print hexdens version number. Exit if not in interactive mode.
 
 B<-test>
-run the test suite. requires first running B<-generatetest> with a good copy of hexdens.
+run the test suite and exit. The tests are stored in this file, after C<__DATA__>.
+They check internal functions, command line and batch mode behavior, and that the
+example plots are unchanged. The output is in TAP format, and the exit status is the
+number of failed tests. Known bugs are reported as TODO tests, which do not count
+as failures. Tests run in temporary directories, so no files are left behind.
 
 B<-generatetest>
-generate the test suite. Subsequent testing with `hexdens -test` will compare output
-to the generated files.
+print new reference hashes of the example plots, for pasting into the test suite
+after an intended change to the plots.
 
 =for trihelp options stop
 
@@ -2219,6 +2223,7 @@ our $Verbose;
 our $Initfilename = '.hexdens';
 our $Infile;    # data file name
 our $ScriptName = $0;
+our $RunTests;    # set by -test or -generatetest
 our $TeXDoc = './hexdens.tex'; # should get this from $ScriptName
 
 =for comment
@@ -3261,11 +3266,9 @@ EOSHH
         if ( exists $h->{h} ) {
             show_short_help();
         }
-        if ( exists $h->{generatetest} ) {
-            setup_example_plots();
-            run_tests(1);
-        }
-        if ( exists $h->{test} ) { setup_example_plots(); run_tests(0); }
+        # The tests are run at the end of startup; see run_test_suite.
+        $RunTests = 'generate' if exists $h->{generatetest};
+        $RunTests = 'test'     if exists $h->{test};
         if ( exists $h->{version} ) {
             print "hexdens $VERSION\n";
             iexit(0);
@@ -4670,159 +4673,27 @@ sub ex_f1 {
 #=====================================================================================#
 #  SECTION                                                                            #
 #                                                                                     #
-#                                                                                     #
-#  Code to generate tests.                                                            #
-#      .                                                                              #
-#                                                                                     #
+#  Test suite loader.                                                                 #
+#    The tests themselves are after __DATA__ at the end of this file. They are        #
+#    compiled only when running -test or -generatetest.                               #
 #                                                                                     #
 #=====================================================================================#
 
-sub test_dosys {
-    my $c = shift;
-    print "  $c\n";
-    return `$c 2>&1`;
-}
-
-sub passed {
-    my ($good) = @_;
-    print "passed\n";
-    ${$good}++;
-}
-
-sub failed {
-    print "***failed\n";
-}
-
-sub run_tests {
-    my ($generate) = @_;
-    my $td = "./hexdens";
-    my $good;
-    my $total;
-    $good  = 0;
-    $total = 0;
-    my $testdir = "tests";
-    my $tt      = sub {
-        my $f = shift;
-
-        #	return $f;
-        return "$testdir/$f";
-    };
-
-    my $batchfile1 = <<'EOBATCH1';
-set -title "Hello"
-show -title
-set -title 'Hello'
-show -title
-set -title '\red Hello'
-show -title
-exit
-EOBATCH1
-
-# old    { IN => { COM => "$td" }, OUT => { MATCH => "No input file specified; try option" }},
-    my @tests = (
-        {
-            IN  => { COM   => "$td -version" },
-            OUT => { MATCH => 'hexdens ' . $VERSION }
-        },
-        { IN => { COM => "$td -h" }, OUT => { FILE => 'test_help_out' } },
-        {
-            IN  => { COM => "$td -batch batch1" },
-            OUT => {
-                BATCH     => $batchfile1,
-                BATCHFILE => 'batch1',
-                BATCHRES  => 'batchres1'
-            }
-        }
-    );
-    for ( my $i = 1 ; $i <= $NumberOfExamplePlots ; $i++ ) {
-        push @tests,
-          {
-            IN  => { COM     => "$td -eps  -ex $i" },
-            OUT => { EPSPLOT => "ex$i.eps", EXP => "oex$i.eps" }
-          };
+# $mode is 'test' or 'generate'
+sub run_test_suite {
+    my ($mode) = @_;
+    my $code = do { local $/; <DATA> };
+    # Find the line number of __DATA__ so that errors in the tests report
+    # lines in this file.
+    my $line = 0;
+    open my $fh, '<', $ScriptName or die "Can't open '$ScriptName': $!";
+    while (<$fh>) {
+        if (/^__DATA__$/) { $line = $. + 1; last; }
     }
-    if ( $generate == TRUE ) {
-        verbosesys "mkdir $testdir" unless -e "$testdir";
-    }
-    foreach my $t (@tests) {
-        $total++;
-        print "Test $total: ";
-        my $in  = $t->{IN};
-        my $out = $t->{OUT};
-        my $res;
-        if ( exists $in->{COM} ) {
-            if ( $generate == FALSE or not exists $out->{BATCHFILE} ) {
-                $res = test_dosys "cd $testdir && ../" . $in->{COM};
-            }
-        }
-        if ( exists $out->{MATCH} ) {    # match stdout and stderr
-            next if $generate == TRUE;
-            if ( $res =~ $out->{MATCH} ) {
-                passed( \$good );
-            }
-            else { failed(); }
-        }
-        elsif ( exists $out->{FILE} ) {
-
-            #	    print $out->{FILE} . "\n";
-            if ( $generate == TRUE ) {
-                open my $OH, '>', &$tt( $out->{FILE} );
-                print $OH $res;
-                close($OH);
-                next;
-            }
-            my $s        = "cat " . &$tt( $out->{FILE} );
-            my $expected = `$s`;
-            if ( $expected eq $res ) {
-                passed( \$good );
-            }
-            else { failed(); }
-        }
-        elsif ( exists $out->{BATCH} ) {
-            my $coms = $out->{BATCH};
-            $coms = [$coms] if not ref($coms);
-            if ( $generate == TRUE ) {
-                open my $OH, '>' , &$tt( $out->{BATCHFILE} );
-                print $OH join( "\n", @$coms ) . "\n";
-                close($OH);
-                my $bres = test_dosys "cd $testdir; ../" . $in->{COM};
-                open $OH, '>' , &$tt( $out->{BATCHRES} );
-                print $OH $bres;
-                close($OH);
-                next;
-            }
-            my $s        = "cat " . &$tt( $out->{BATCHRES} );
-            my $expected = `$s`;
-            if ( $expected eq $res ) {
-                passed( \$good );
-            }
-            else { failed(); }
-        }
-        elsif ( exists $out->{EPSPLOT} ) {
-            if ( $generate == TRUE ) {
-                verbosesys " cp -f \""
-                  . &$tt( $out->{EPSPLOT} ) . "\"  \""
-                  . &$tt( $out->{EXP} )
-                  . "\" && rm -f \""
-                  . &$tt( $out->{EPSPLOT} ) . "\"";
-                next;
-            }
-            my $s    = "cat " . &$tt( $out->{EPSPLOT} );
-            my $outf = `$s`;
-            $s = "cat " . &$tt( $out->{EXP} );
-            my $expected = `$s`;
-
-            #  $outf = `$s`;
-            if ( $expected eq $outf ) {
-                passed( \$good );
-            }
-            else { failed(); }
-        }
-    }
-    print "\n "
-      . ( $total - $good )
-      . " failed,  $good/$total tests successful\n"
-      unless $generate == TRUE;
+    close($fh);
+    eval "package Hexdens::Test;\n#line $line \"$ScriptName\"\n$code\n; 1"
+        or die "Failed to compile the test suite: $@";
+    Hexdens::Test::run($mode);
     exit(0);
 }
 
@@ -8112,9 +7983,405 @@ sub process_command_line_files {
     }
 }
 
-if ( $RunShell == TRUE ) {
+if ( defined $RunTests ) {
+    run_test_suite($RunTests);
+}
+elsif ( $RunShell == TRUE ) {
     Shell::run_shell();
 }
 elsif ( defined $ExampleNumber ) { do_examples(); }
 elsif ( defined $DoAllExamples and $DoAllExamples >= 0 ) { do_all_examples(); }
 else { process_command_line_files(); }
+
+__DATA__
+#=====================================================================================#
+#  hexdens test suite.                                                                #
+#                                                                                     #
+#  Run with `hexdens -test`. The output is TAP (Test Anything Protocol), and the      #
+#  exit status is the number of failed tests.                                         #
+#  This code is compiled only by run_test_suite(), in package Hexdens::Test.          #
+#                                                                                     #
+#  Known bugs are recorded as TODO tests: they are reported but do not fail.          #
+#  When a bug is fixed, the TODO test passes ("unexpectedly succeeded"); then         #
+#  remove the TODO marker.                                                            #
+#                                                                                     #
+#  The example plot snapshots are MD5 hashes of the PostScript written by             #
+#  `hexdens -ps -ex N`, without the %%Creator and %%Title lines.                      #
+#  If a change to the plots is intended, run `hexdens -generatetest` and paste        #
+#  its output over %ExampleMD5 below.                                                 #
+#=====================================================================================#
+
+use strict;
+use warnings;
+use Test::More;
+use Digest::MD5 qw(md5_hex);
+use File::Temp qw(tempdir);
+use File::Spec;
+
+our $TODO;
+my $Script = File::Spec->rel2abs($Hexdens::ScriptName);
+
+my %ExampleMD5 = (
+     1 => 'bdcd96e977ce18b5ae8a418c11db9cd3',
+     2 => '62be9275467817c91faed09e8d33cc9d',
+     3 => 'b9015281113fa2ee38e8b7d5a5dc7934',
+     4 => 'c7f292db2d57a076834e720bdd6cb4e6',
+     5 => '092d4ccdfdaa7589a5436314fcc55e85',
+     6 => '85e47397c6a1d8c44451f7761d1dba6f',
+     7 => 'da5a7b9e14b23fcaa14cafedcc80972a',
+     8 => 'f9198a657b5a77e1c6affee3ba67cb2d',
+     9 => '87fdf7d12fcfc63b8a7d5a3aa4861718',
+    10 => '60af890a6680c4a26731b0733a045460',
+    11 => '8f49b6954f88c3a9c4887ac9a8a93679',
+    12 => 'c1e68f594d1600ad1cc10d46659cc681',
+    13 => '531176d3d48c2fd2682712c7b6bdba66',
+    14 => '4f1edc7e2bd91a05013e7e1962b3c7d8',
+    15 => '9769ee959f1f030735c0e66c45227c9b',
+    16 => '4d49ff5ae81df2c3c8c47a5ba35f70b2',
+    17 => 'd1fbb9a7c207d85e27e7e9c16a903305',
+    18 => '91e700bcc21d0c281600a039ab943c25',
+    19 => '1ded93a1c1f3a150f94791eb68cc071c',
+    20 => 'ea5dac7ad99145c9efe0847eaf2007fd',
+    21 => 'd9bab8e98ae9d8bbff08842c696d179a',
+    22 => '4bd6895faa5d349e8c7fb3101f2e49eb',
+    23 => '3b60f02dc15585f60f9592d8e48fea16',
+    24 => 'aae12416fe858e51fdb2d45ee10dbd5d',
+);
+
+#-------------------------------------------------------------------------------------
+# Helpers
+
+sub slurp {
+    my ($file) = @_;
+    open my $fh, '<', $file or return undef;
+    local $/;
+    my $s = <$fh>;
+    close($fh);
+    return $s;
+}
+
+sub spew {
+    my ( $file, $s ) = @_;
+    open my $fh, '>', $file or die "Can't write '$file': $!";
+    print $fh $s;
+    close($fh);
+}
+
+# Run hexdens in directory $dir. @args are already shell-quoted.
+# Returns exit status, stdout and stderr.
+sub run_hexdens {
+    my ( $dir, @args ) = @_;
+    my ( $out, $err ) = ( "$dir/.stdout", "$dir/.stderr" );
+    system("cd '$dir' && '$^X' -x -w '$Script' @args >'$out' 2>'$err' </dev/null");
+    return ( $? >> 8, slurp($out), slurp($err) );
+}
+
+# PostScript output, without lines that change with the version or the data file name.
+sub normalized_ps {
+    my ($file) = @_;
+    my $s = slurp($file);
+    return undef unless defined $s;
+    $s =~ s/^%%Creator:.*\n//m;
+    $s =~ s/^%%Title:.*\n//m;
+    return $s;
+}
+
+sub ps_md5 {
+    my $s = normalized_ps(@_);
+    return defined $s ? md5_hex($s) : 'missing';
+}
+
+sub describe_args {
+    my @s = map { defined $_ ? "'$_'" : 'undef' } @_;
+    s/\n/\\n/g foreach @s;
+    s/\t/\\t/g foreach @s;
+    return join( ', ', @s );
+}
+
+# Each case is [ [args], [expected return list], optional TODO reason ].
+sub check_function {
+    my ( $name, @cases ) = @_;
+    my $f = \&{"Hexdens::$name"};
+    foreach my $c (@cases) {
+        my ( $args, $want, $todo ) = @$c;
+        local $TODO = $todo;
+        my @got = $f->(@$args);
+        is_deeply( \@got, $want, "$name(" . describe_args(@$args) . ")" )
+          or diag explain \@got;
+    }
+}
+
+# Each case is [ arg, expected truth ]. For the is_* checkers.
+sub check_predicate {
+    my ( $name, @cases ) = @_;
+    my $f = \&{"Hexdens::$name"};
+    foreach my $c (@cases) {
+        my ( $arg, $want ) = @$c;
+        my $got = $f->($arg) ? 1 : 0;
+        is( $got, $want, "$name(" . describe_args($arg) . ") is " . ( $want ? 'true' : 'false' ) );
+    }
+}
+
+sub is_approx {
+    my ( $got, $want, $name ) = @_;
+    my $ok = @$got == @$want;
+    for my $i ( 0 .. $#$want ) {
+        $ok &&= defined $got->[$i] && abs( $got->[$i] - $want->[$i] ) < 1e-6;
+    }
+    ok( $ok, $name ) or diag explain $got;
+}
+
+sub example_snapshots {
+    my $dir = tempdir( CLEANUP => 1 );
+    Hexdens::setup_example_plots();
+    my %md5;
+    for my $i ( 1 .. $Hexdens::NumberOfExamplePlots ) {
+        run_hexdens( $dir, '-ps', '-ex', $i );
+        $md5{$i} = ps_md5("$dir/ex$i.ps");
+    }
+    return %md5;
+}
+
+#-------------------------------------------------------------------------------------
+# Unit tests. These call functions in the running program directly.
+
+sub test_value_checkers {
+    check_function( 'to_float',
+        [ ['1.5'],     [1.5] ],
+        [ [' 2e3 '],   [2000] ],
+        [ ['-0.25'],   [-0.25] ],
+        [ ['abc'],     [] ],
+        [ ['1.5x'],    [] ],
+        [ [''],        [] ],
+    );
+    check_predicate( 'is_integer',
+        [ '0', 1 ], [ '42', 1 ], [ '-7', 1 ], [ '+3', 1 ], [ ' 5 ', 1 ],
+        [ '007', 0 ], [ '1.5', 0 ], [ 'x', 0 ], [ '', 0 ],
+    );
+    check_predicate( 'is_posint',     [ '1', 1 ], [ '0', 0 ], [ '-1', 0 ], [ '2.0', 0 ] );
+    check_predicate( 'is_nonnegint',  [ '0', 1 ], [ '3', 1 ], [ '-1', 0 ] );
+    check_predicate( 'is_float',      [ '1', 1 ], [ '-1e-3', 1 ], [ 'one', 0 ] );
+    check_predicate( 'is_posfloat',   [ '0.1', 1 ], [ '0', 0 ], [ '-1', 0 ] );
+    check_predicate( 'is_posfloat1',  [ '1', 1 ], [ '0.5', 1 ], [ '0', 0 ], [ '1.01', 0 ] );
+    check_predicate( 'is_nonnegfloat',  [ '0', 1 ], [ '7.5', 1 ], [ '-0.1', 0 ] );
+    check_predicate( 'is_nonnegfloat1', [ '0', 1 ], [ '1', 1 ], [ '-0.1', 0 ], [ '1.1', 0 ] );
+}
+
+sub test_formatting {
+    check_function( 'strip_file_suffix',
+        [ ['a.pdf'],     ['a'] ],
+        [ ['a.eps'],     ['a'] ],
+        [ ['a.ps'],      ['a'] ],
+        [ ['a.dat'],     ['a.dat'] ],
+        [ ['a.pdf.dat'], ['a.pdf.dat'] ],
+    );
+    # format_real(x, digits, scilimit) returns (string, is_scientific)
+    check_function( 'format_real',
+        [ [ 1.5,     2, 3 ], [ '1.50', 0 ] ],
+        [ [ 1234.5,  1, 3 ], [ '1234.5', 0 ] ],
+        [ [ 12345,   1, 3 ], [ '1.2e+04', 1 ] ],
+        [ [ 0.00123, 2, 2 ], [ '1.23e-03', 1 ] ],
+        [ [ -0.5,    2, 3 ], [ '-0.50', 0 ] ],
+        [ [ 0,       2, 3 ], [ '0.00', 0 ] ],
+    );
+    {
+        local $Hexdens::DotForTimes = 0;
+        check_function( 'sci_not_native', [ ['1.2e+04'], ['(1.2) (4) drawscinot'] ] );
+        local $Hexdens::DotForTimes = 1;
+        check_function( 'sci_not_native', [ ['1.2e-03'], ['(1.2) (-3) drawscinotdot'] ] );
+    }
+    check_function( 'sci_not_latex',
+        [ ['1.2e+04'], ['($1.2 \\\\times  10^{4}$) show'] ] );
+}
+
+sub test_math_and_color {
+    check_predicate( 'is_power_2',
+        [ 1, 1 ], [ 2, 1 ], [ 64, 1 ], [ 3, 0 ], [ 6, 0 ], [ 2.5, 0 ] );
+    is_approx( [ Hexdens::rgbToHsv( 255, 0, 0 ) ],   [ 0, 1, 1 ],        'rgbToHsv red' );
+    is_approx( [ Hexdens::rgbToHsv( 0, 255, 0 ) ],   [ 0.333334, 1, 1 ], 'rgbToHsv green' );
+    is_approx( [ Hexdens::rgbToHsv( 0, 0, 0 ) ],     [ 0, 0, 0 ],        'rgbToHsv black' );
+    is_approx( [ Hexdens::rgbToHsv( 255, 255, 255 ) ], [ 0, 0, 255 / 255 ], 'rgbToHsv white' );
+    is_approx( [ Hexdens::hextorgb_decimal("#ff0080\n") ], [ 1, 0, 128 / 255 ], 'hextorgb_decimal' );
+    check_function( 'tick_intervals',
+        [ [ 0, 1, 5 ],   [0.25] ],
+        [ [ 0, 100, 5 ], [25] ],
+        [ [ -3, 7, 4 ],  [5] ],
+    );
+}
+
+sub test_data_reading {
+    check_function( 'process_data_file_line',
+        [ ["1 2 3\n"],        [ 1, 2, 3 ] ],
+        [ ["1.5e-3,-2\t4\n"], [ '1.5e-3', -2, 4 ] ],
+        [ ["# comment\n"],    [] ],
+        [ ["% comment\n"],    [] ],
+        [ ["   \n"],          [] ],
+        [ ["  1 2 3\n"], [ 1, 2, 3 ], 'leading whitespace is stripped from $_, not $line' ],
+    );
+    my $dir = tempdir( CLEANUP => 1 );
+    my @cases = (
+        [ "1\n2\n",            'single_col_data' ],
+        [ "0 0\n1 0\n",        'two_col_data' ],
+        [ "# c\n0 0 1\n",      'three_col_data' ],
+        [ "1 2 3 4\n",         'grided_data' ],
+        [ "  0 0 1\n",         'three_col_data', 'leading whitespace adds an empty field' ],
+    );
+    my $i = 0;
+    foreach my $c (@cases) {
+        my ( $data, $want, $todo ) = @$c;
+        my $file = "$dir/d" . $i++;
+        spew( $file, $data );
+        local $TODO = $todo;
+        local $Hexdens::DrawKey        = $Hexdens::DrawKey;
+        local $Hexdens::HaveTwoColData = $Hexdens::HaveTwoColData;
+        is( Hexdens::detect_data_file_format($file), $want, "detect_data_file_format: $want" );
+    }
+}
+
+#-------------------------------------------------------------------------------------
+# Tests that run hexdens as a separate program.
+
+sub test_command_line {
+    my $dir = tempdir( CLEANUP => 1 );
+    my ( $st, $out, $err ) = run_hexdens( $dir, '-version' );
+    is( $out, "hexdens $Hexdens::VERSION\n", '-version' );
+    is( $st, 0, '-version exit status' );
+
+    ( $st, $out, $err ) = run_hexdens( $dir, '-h' );
+    like( $out, qr/^Usage: hexdens/, '-h starts with usage' );
+    like( $out, qr/-generatetest/, '-h lists options' );
+
+    ( $st, $out, $err ) = run_hexdens( $dir, '-ps', 'nosuchfile.dat' );
+    like( $err, qr/does not exist/, 'missing data file is reported' );
+}
+
+sub test_data_formats {
+    my $dir = tempdir( CLEANUP => 1 );
+    my ( @three, @two );
+    for my $x ( 0 .. 5 ) {
+        for my $y ( 0 .. 5 ) {
+            push @three, "$x $y " . ( $x + 2 * $y ) . "\n";
+            push @two,   "$x $y\n";
+        }
+    }
+    spew( "$dir/three.dat", join( '', @three ) );
+    spew( "$dir/two.dat",   join( '', @two ) );
+    spew( "$dir/indented.dat", join( '', map { "  $_" } @three ) );
+    run_hexdens( $dir, '-ps', '-nokey', 'three.dat' );
+    run_hexdens( $dir, '-ps', '-nokey', 'two.dat' );
+    run_hexdens( $dir, '-ps', '-nokey', 'indented.dat' );
+    my $three = ps_md5("$dir/three.dat.ps");
+    isnt( $three, 'missing', 'plot of three-column data written' );
+    isnt( ps_md5("$dir/two.dat.ps"), 'missing', 'plot of two-column data written' );
+    local $TODO = 'leading whitespace adds an empty field';
+    is( ps_md5("$dir/indented.dat.ps"), $three, 'indented data plots like unindented data' );
+}
+
+sub test_batch {
+    my $dir = tempdir( CLEANUP => 1 );
+
+    spew( "$dir/b1", <<'EOB' );
+set -title "Hello"
+show -title
+set -title 'Hello'
+show -title
+set -title '\red Hello'
+show -title
+set cmlo 0.5
+set cmlo -1
+show cmlo
+set bogus 3
+exit
+EOB
+    my ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'b1' );
+    {
+        local $TODO = 'leftover debugging output';
+        unlike( $out, qr/^here is/m, 'batch: no debugging output' );
+    }
+    $out =~ s/^here is.*\n//m;
+    is( $out, <<"EOOUT", 'batch: set and show' );
+hexdens v$Hexdens::VERSION  Type 'help'.
+hexdens> set -title "Hello"
+hexdens> show -title
+Title = '"Hello"'
+hexdens> set -title 'Hello'
+hexdens> show -title
+Title = 'Hello'
+hexdens> set -title '\\red Hello'
+hexdens> show -title
+Title = '\\red Hello'
+hexdens> set cmlo 0.5
+hexdens> set cmlo -1
+hexdens> show cmlo
+ColorMapLo = 0.5
+hexdens> set bogus 3
+hexdens> exit
+EOOUT
+    like( $err, qr/ColorMapLo must be/,       'batch: invalid value is reported' );
+    like( $err, qr/Unknown option: bogus/,    'batch: unknown option is reported' );
+    {
+        local $TODO = 'invalid value message has no type name and warns';
+        unlike( $err, qr/Use of uninitialized/, 'batch: no warnings' );
+    }
+
+    # A plot made with batch commands is the same as the same plot made from the command line.
+    run_hexdens( $dir, '-ps', '-ex', 3 );
+    spew( "$dir/b2", <<'EOB' );
+set ps
+set nodisplay
+set tri
+set title 'Plot on \bf triangular \rm lattice'
+replot tr1.dat
+exit
+EOB
+    run_hexdens( $dir, '-batch', 'b2' );
+    my $cl = ps_md5("$dir/ex3.ps");
+    isnt( $cl, 'missing', 'example 3 written' );
+    is( ps_md5("$dir/tr1.dat.ps"), $cl, 'batch plot is the same as command line plot' );
+}
+
+# Plots go through ghostscript for eps and pdf. Skipped if gs is not installed.
+sub test_ghostscript {
+  SKIP: {
+        skip 'ghostscript (gs) not found', 3 unless Hexdens::ourwhich('gs');
+        my $dir = tempdir( CLEANUP => 1 );
+        run_hexdens( $dir, '-eps', '-ex', 1 );
+        like( slurp("$dir/ex1.eps") // '', qr/^%%BoundingBox: [\d.]+ [\d.]+ [\d.]+ [\d.]+$/m, 'eps has a bounding box' );
+        run_hexdens( $dir, '-pdf', '-ex', 1 );
+        my $pdf = slurp("$dir/ex1.pdf") // '';
+        like( $pdf, qr/^%PDF-/, 'pdf written' );
+        ok( length($pdf) > 1000, 'pdf is not empty' );
+    }
+}
+
+sub test_example_snapshots {
+    my %md5 = example_snapshots();
+    foreach my $i ( sort { $a <=> $b } keys %md5 ) {
+        is( $md5{$i}, $ExampleMD5{$i} // 'no snapshot', "example $i plot is unchanged" );
+    }
+}
+
+#-------------------------------------------------------------------------------------
+
+sub run {
+    my ($mode) = @_;
+    # herror() exits unless in interactive mode. Don't let a test end the run.
+    local $Hexdens::RunShell = Hexdens::TRUE();
+    if ( $mode eq 'generate' ) {
+        my %md5 = example_snapshots();
+        print "my %ExampleMD5 = (\n";
+        printf( "    %2d => '%s',\n", $_, $md5{$_} ) for sort { $a <=> $b } keys %md5;
+        print ");\n";
+        return;
+    }
+    test_value_checkers();
+    test_formatting();
+    test_math_and_color();
+    test_data_reading();
+    test_command_line();
+    test_data_formats();
+    test_batch();
+    test_ghostscript();
+    test_example_snapshots();
+    done_testing();
+}

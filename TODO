@@ -8,8 +8,6 @@
   the wrong file, and other problems. Other bugs when switching
   between gv and xpdf.
 
-* the test suite needs to be fixed. hence all the reintroduced bugs.
-
 * XpdfExe, GvExe should be set to '' by default, in which case,
   which, etc. is used to find them. But they can be specified to
   override the automatic setting.
@@ -29,3 +27,6 @@
 * optionally doing the /pd postscript routine in perl might make rendering to pdf faster.
 
 * send commands to xpdf, such as 'raise' upon plotting.
+
+* Known bugs found by the test suite are recorded there as TODO tests
+  (run `hexdens -test`).

@@ -2194,9 +2194,6 @@ EOPARAMS
 
 }    # end of BEGIN {
 
-#sub TRUE ()  { 1 }
-#sub FALSE () { 0 }
-
 our $Verbose;
 our $Initfilename = '.hexdens';
 our $Infile;    # data file name

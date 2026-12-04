@@ -4,6 +4,16 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.38 (2026-12-04)
+
+Code cleanup. Plots are unchanged.
+
+* Test flags directly (`if ($DrawKey)`) instead of comparing them with TRUE
+  and FALSE. Three numeric settings that were compared with TRUE or FALSE are
+  now compared with 1 or 0.
+* Remove outdated items from `TODO`, and note that `-pdfdoc` no longer works
+  (it needs `pod2latex`, which is no longer part of Perl).
+
 ## 0.37 (2026-12-04)
 
 Plots are unchanged.

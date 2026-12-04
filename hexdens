@@ -33,7 +33,6 @@ use POSIX;
 use Pod::Text;    # for processing the docs
 use Term::ReadLine;
 use Text::ParseWords;
-use Text::Wrap;
 use Data::Dumper;
 use Carp;
 
@@ -1511,16 +1510,7 @@ sub Shell::run_shell {
                 my $h = $Hexdens::OptHandlers{$opt};
                 $h = [$h] unless ref($h) eq 'ARRAY';
                 if ( exists  $Hexdens::HelpInteractive{$opt} ) {
-		    my $c = 80;
-		    my $r;
-		    if ($Hexdens::UseReadline) {
-			eval '( $r, $c ) = $term->get_screen_size()';
-			$c = 80 if $@;
-			$@ = '';
-		    }
-                    $Text::Wrap::columns = $c - 20;    # works kinda
-                    print
-                       Text::Wrap::wrap( '', '', $Hexdens::HelpInteractive{$opt} ) . "";
+                    print $Hexdens::HelpInteractive{$opt};    # already formatted
                     return undef;
                 }
             }

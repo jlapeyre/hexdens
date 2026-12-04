@@ -4,6 +4,19 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.32 (2026-12-04)
+
+Less global state, and fixes for bugs it caused. Example plots are unchanged.
+
+* A ps plot made after an eps or pdf plot in the same session kept the old
+  bounding box and translation, and was shifted on the page.
+* After the first plot in a session, every plot was written to the first
+  plot's file name (e.g. `plot b.dat` after `plot a.dat` wrote `a.dat.ps`).
+* Plotting two-column data turned off the key setting, so later plots had no key.
+* Internal: the PostScript header, output file names and polygon/color
+  procedure names are passed or computed instead of kept in 14 globals.
+  Unused globals removed.
+
 ## 0.31 (2026-12-04)
 
 * The output file suffix always matches the output format. With `-outfile`

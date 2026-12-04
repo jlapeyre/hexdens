@@ -8,4 +8,4 @@ rm -f  *.pdf
 rm -f  *.ps
 rm -f  *.eps
 rm -f  *.tmp
-perldoc -u hexdens > README.pod
+perldoc -u hexdens > DOC.pod

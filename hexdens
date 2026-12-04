@@ -659,7 +659,7 @@ B<-textdoc>
 print documentation as plain text to standard output.
 
 B<-poddoc>
-write the documentation in pod format to the file README.pod
+write the documentation in pod format to the file DOC.pod
 
 B<-pdfdoc>
 print documentation as a pdf file via latex. You must have latex and
@@ -3322,7 +3322,7 @@ EOSHH
             show_man_page();
         }
         if ( exists $h->{poddoc} ) {
-            verbosesys "perldoc -u $ScriptName > ./README.pod";
+            verbosesys "perldoc -u $ScriptName > ./DOC.pod";
             iexit(0);
         }
         if ( exists $h->{mandoc} ) {

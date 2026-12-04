@@ -582,7 +582,7 @@ B<-textdoc>
 print documentation as plain text to standard output.
 
 B<-poddoc>
-write the documentation in pod format to the file README.pod
+write the documentation in pod format to the file DOC.pod
 
 B<-pdfdoc>
 print documentation as a pdf file via latex. You must have latex and

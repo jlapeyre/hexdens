@@ -3826,7 +3826,7 @@ sub process_data_file_line {
             $i++;
         }
         close($INH);
-        verbose("Read " . ( $#Xs + 1 ) . " data points.");
+        verbose( "Read " . scalar(@Xs) . " data points." );
         return 1;
     }
 
@@ -3845,7 +3845,7 @@ sub process_data_file_line {
             $i++;
         }
         close($INH);
-        verbose("Read " . ( $#Xs + 1 ) . " data points.");
+        verbose( "Read " . scalar(@Xs) . " data points." );
         return 1;
     }
 
@@ -4492,7 +4492,7 @@ sub print_hexagonal_data {
     my $xpos;
     my $ys = $s * sqrt(3) / 2;
     $jj = 0;
-    open EXH, ">$outfile"
+    open my $EXH, '>', $outfile
       or die "Unable to open the file '$outfile' for writing";
 
     for ( $j = $j1 ; $j <= $j2 ; $j++ ) {
@@ -4505,13 +4505,13 @@ sub print_hexagonal_data {
             #	    $x = $xpos + ($ys*1/2);
             $x = $xpos - $xs * (.5);
             $y = $j * $ys;
-            printf EXH "%e %e %e\n", $x, $y, $v->[$ii]->[$jj];
+            printf $EXH "%e %e %e\n", $x, $y, $v->[$ii]->[$jj];
             $xpos += $s * ( $xs2 + 1 );
             $ii++;
         }
         $jj++;
     }
-    close(EXH);
+    close($EXH);
 }
 
 sub print_triangular_data {

@@ -31,9 +31,12 @@ hexdens -h               # list options
 The documentation is POD in the script itself. After editing it, regenerate
 `DOC.pod` with `hexdens -poddoc` (or `./clean.sh`, which also removes generated files).
 
-The script has a built-in regression test: `hexdens -generatetest` writes reference
-output to `tests/` using a known-good version, and `hexdens -test` compares
-against it. The reference output is not yet in the repository.
+The test suite is also inside the script, after `__DATA__`. Run it with `hexdens -test`.
+It needs only core Perl modules, plus ghostscript for the eps/pdf tests, which are
+skipped without it. It checks internal functions, command line and batch mode
+behavior, and that the example plots are unchanged, compared against MD5 hashes of
+their PostScript. After an intended change to the plots, run `hexdens -generatetest`
+and paste its output into the suite. Known bugs are recorded as TODO tests.
 
 ## License
 

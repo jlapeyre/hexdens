@@ -2234,12 +2234,6 @@ sub Hexdens::deb {
     print "$s\n";
 }
 
-sub dosys {
-    my $s = shift;
-    print "$s\n";
-    system "$s\n";
-}
-
 # Note, examples call the script again, and $Verbose is zero
 sub verbose {
     my $mess = shift;
@@ -4177,25 +4171,6 @@ sub process_data_file_line {
         return ( $x - $ColorMapLo ) / ( $ColorMapHi - $ColorMapLo );
     }
 
-    # apparently not used
-    sub norm_log {
-        my ( $max_b, $i );
-        verbose "Norming and taking log of data.";
-        for ( $i = 0 ; $i < @Xs ; $i++ ) {
-            $b[$i] = $V[$i] / $max_v;    # normalize
-            $b[$i] = -log( $b[$i] );
-            $max_b = $b[$i] if not defined $max_b;
-
-            #	$min_b = $b[$i] if not defined $min_b;
-            $max_b = $b[$i] if $b[$i] > $max_b;
-
-            #	$min_b = $b[$i] if $b[$i] < $min_b;
-        }
-        for ( $i = 0 ; $i < @Xs ; $i++ ) {
-            $b[$i] /= $max_b;
-        }
-    }
-
     #  limits for first space  x1,x2
     #  limits for primed space  xp1,xp2
     # This takes x to xp (x')
@@ -4221,13 +4196,6 @@ sub process_data_file_line {
          my  $str = '';
          my  ( $x, $y );
 
-      #    if ($NumberOfSides == 3) { broken now
-      #         for ($i=0;$i<@Xs;$i++) { # plot the data
-      #	   if ($i % 2 == 0){  $str .= pshex( $Xs[$i] ,  $Ys[$i], $b[$i]  );}
-      #	   else {  $str .= pshex_rot_180( $Xs[$i] ,  $Ys[$i], $b[$i]  );}
-      #       }
-      #       return $str;
-      #   }
       for ( $i = 0 ; $i < @Xs ; $i++ ) {    # plot the data
 	  $x = $Xs[$i];
 	  $y = $Ys[$i];
@@ -4752,14 +4720,6 @@ sub pshex {
     my $string;
     $string = sprintf( "%f %.4e %.4e pd\n", $g, $cx, $cy );
     $string =~ s/([\.1-9]+)0+(\D)/$1$2/g;  # strip trailing zeros for efficiency
-    return $string;
-}
-
-# This draws the polygon. square, triangle, hexagon
-sub pshex_rot_180 {
-    my ( $cx, $cy, $g ) = @_;
-    my $string;
-    $string = sprintf( "%f %.4e %.4e pdr\n", $g, $cx, $cy );
     return $string;
 }
 
@@ -5996,26 +5956,6 @@ EOCOLORS
         }
     }  #end sub setup_rgb_codes {
 
-sub hextorgb_decimal {
-    my ($hcode) = @_;
-    chomp($hcode);
-    $hcode =~ /\#(..)(..)(..)/;
-    my @cols = ($1,$2,$3);
-    foreach (@cols) {
-	$_ =  hex($_);
-	$_ /= 255;
-    }
-    return (@cols);
-}
-
-sub get_kdialog_color {
-    my $hex_color = `kdialog --getcolor`;
-    return undef unless defined $hex_color and $hex_color ne '';
-    my @cols = hextorgb_decimal($hex_color);
-    my $res =  join(' ',@cols);
-    return $res;
-}
-
 # bashism !!
 sub get_kdialog_openfilename {
     my $file = `kdialog --getopenfilename . 2> /dev/null`;
@@ -6160,14 +6100,6 @@ sub get_kdialog_openfilename {
             "$x totalstringwidth -2 div add $y moveto\n", $text );
     }
 
-    # not currently used
-    # use paper coordinates (inches)
-    sub print_centeredx_new {
-        my ( $y, $x, $text ) = @_;
-        print_mult_font_text( $y, $x,
-            "$x totalstringwidth -2 div add $y moveto\n", $text );
-    }
-
     # print such that text is all to the left of current point
     sub print_to_left {
         my ( $y, $x, $text ) = @_;
@@ -6304,13 +6236,6 @@ sub get_kdialog_openfilename {
         }
         $outst .= "grestore\n";
         return $outst;
-    }
-
-    # not used
-    sub print_underline {
-        my ( $y, $Xlo, $Xhi ) = @_;
-        return
-" gsave .2 1 1 sethsbcolor $Xlo $y moveto $Xhi $y lineto stroke grestore\n";
     }
 
 }    # end context for routines for showing text in mixed fonts
@@ -8146,7 +8071,6 @@ sub test_math_and_color {
     is_approx( [ Hexdens::rgbToHsv( 0, 255, 0 ) ],   [ 0.333334, 1, 1 ], 'rgbToHsv green' );
     is_approx( [ Hexdens::rgbToHsv( 0, 0, 0 ) ],     [ 0, 0, 0 ],        'rgbToHsv black' );
     is_approx( [ Hexdens::rgbToHsv( 255, 255, 255 ) ], [ 0, 0, 255 / 255 ], 'rgbToHsv white' );
-    is_approx( [ Hexdens::hextorgb_decimal("#ff0080\n") ], [ 1, 0, 128 / 255 ], 'hextorgb_decimal' );
     check_function( 'tick_intervals',
         [ [ 0, 1, 5 ],   [0.25] ],
         [ [ 0, 100, 5 ], [25] ],

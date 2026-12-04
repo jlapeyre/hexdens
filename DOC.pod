@@ -1056,8 +1056,8 @@ package must be installed in order for readline support
 be enabled. This makes the interactive mode much more friendly.
 There are two different perl readline modules.
 Command line completion in interactive mode is only supported if
-the perl gnu readline interfaces is available. This will be in
-in a package named something like I<libterm-readline-gnu-perl>.
+the perl gnu readline interface is available. This will be in
+a package named something like I<libterm-readline-gnu-perl>.
 
 The program I<ipe> is necessary for the B<-latexrun> option to process latex
 text.

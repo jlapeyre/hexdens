@@ -24,10 +24,8 @@ GNU General Public License for more details.
 
 package Hexdens;
 
-# Unfortunately we have to copy the version manually right after section
-# =NAME.  I don't know a good place or way to include version number
-# in the user documentation. After an hour of googling I cannot find
-# any mention of the topic whatsoever.
+# When changing the version, also change it in the pod section =head1 NAME,
+# then regenerate DOC.pod with `hexdens -poddoc`.
 our $VERSION = '0.27';
 
 # use POSIX module for log10 and floor functions
@@ -39,19 +37,13 @@ use Text::Wrap;
 use Data::Dumper;
 use Carp;
 
-# Not finished. Find which exectuables are available
+# Not finished. Find which executables are available
 my $HaveWhich = eval
 {
     require File::Which;
     FileWhich->import();
   1;
 };
-
-# Unused at the moment
-# sub deb;
-
-#  use this to avoid failure of the entire program if a function is missing
-#use autouse MODULENAME;
 
 =begin comment
 

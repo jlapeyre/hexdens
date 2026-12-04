@@ -4,6 +4,19 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.33 (2026-12-04)
+
+Viewer fixes. Example plots are unchanged.
+
+* Switching the viewer from xpdf to gv killed hexdens (it sent gv's reload
+  signal to itself).
+* gv was started twice for each example; the old gv was told to reload when the
+  plot file changed; the demo showed the wrong file name with gv.
+* Without `holdview`, xpdf now opens a new window for each plot, as documented.
+* Only the main process starts viewers, through one function, `show_plot`.
+  The internal `-viewerpid` option is removed.
+* Viewer tests use fake xpdf and gv programs.
+
 ## 0.32 (2026-12-04)
 
 Less global state, and fixes for bugs it caused. Example plots are unchanged.

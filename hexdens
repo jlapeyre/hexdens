@@ -37,13 +37,8 @@ use Text::Wrap;
 use Data::Dumper;
 use Carp;
 
-# Not finished. Find which executables are available
-my $HaveWhich = eval
-{
-    require File::Which;
-    FileWhich->import();
-  1;
-};
+# Use File::Which, if installed, to find helper programs. See ourwhich().
+my $HaveWhich = eval { require File::Which; 1; };
 
 =begin comment
 
@@ -2295,7 +2290,7 @@ sub ourwhich {
     my ($com) = @_;
     return File::Which::which($com) if $HaveWhich;
     # If no HaveWhich and MsWin, this will give nonsense.
-    my $path = `which $com`;
+    my $path = `which $com 2>/dev/null`;
     return undef if $path eq '';
     chomp($path);
     return $path;

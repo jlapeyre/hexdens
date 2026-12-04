@@ -4,6 +4,15 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.36 (2026-12-04)
+
+Code cleanup. Plots are unchanged.
+
+* Remove about 110 lines of commented-out code: debugging prints, earlier
+  versions of lines, and code switched off by commenting it out. The commit
+  message ("Remove commented-out code") lists what each piece was.
+* Remove `inv_scale_transform`, which was used only by commented-out code.
+
 ## 0.35 (2026-12-04)
 
 Performance and idiomatic Perl. Plots are unchanged.

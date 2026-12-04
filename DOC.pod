@@ -177,7 +177,7 @@ Print documentation to  hexdens.html and try to open it in a browser (firefox by
 write (or rewrites) the output plot file. If FILENAME is given as an argument (in single quotes) then
 the data is read (or reread) from the file. If there is no argument, then the most recently read
 data is used. If you have set the option B<-dis> then hexdens will try to display the plot
-immediately in a viewer (which can be configured to be xpdf or ghostview.)
+immediately in a viewer (see B<-viewer>).
 
 =item B<replot>
 
@@ -306,8 +306,9 @@ Note that all variables begin with a dollar sign, as in the
 perl language.
 
 If possible a viewer is started to monitor
-the output file and update upon replotting. The default viewer is xpdf
-which is set in the configuration file F<.hexdens> (see below).
+the output file and update upon replotting. The viewer is chosen with
+B<-viewer>, or the parameter C<$Viewer> in the configuration file F<.hexdens>
+(see below).
 
 With the addition of recognizing a few commands, the
 interactive mode is executing your input as perl code. So
@@ -955,11 +956,12 @@ input filenames. This is intended for interactive use. But the B<plot>
 command also can set the input filename.
 
 B<-display> B<-nodisplay>
-Show plots in an external viewer, chosen with B<-viewer> (xpdf by default). The
-viewer programs are found automatically, or given by the C<$XpdfExe> and C<$GvExe>
-parameters, with options C<$XpdfOpts> and C<$GvOpts>. With xpdf, plots are shown
-in one window (or a new window for each plot if B<holdview> is unset). With gv, a
-replotted file is reloaded and a new file is opened in a new gv.
+Show plots in an external viewer, chosen with B<-viewer>. With xpdf, plots are
+shown in one window (or a new window for each plot if B<holdview> is unset).
+Other viewers are started once for each plot file and show the plot again
+when it is rewritten; with B<holdview>, the previous viewer is closed when
+another file is shown. xpdf and gv can also be given by the C<$XpdfExe> and
+C<$GvExe> parameters, with options C<$XpdfOpts> and C<$GvOpts>.
 If unset, then suppress launching viewer, even in interactive mode.
 
 B<-plotwidth> I<PLOTWIDTH>  (default 12)
@@ -968,9 +970,12 @@ is too big for the page and eps or pdf are requested, then the plot is automatic
 to fit on the page.
 
 B<-viewer> I<VIEWERNAME>
-(default C<xpdf>) Name of the viewer program used to view plots interactively.
-This may be one of C<xpdf> and C<gv>. In interactive mode, C<set viewer TAB TAB>
-may show a choice of viewers.
+(default C<auto>) The viewer program used to show plots: a program name, such
+as C<evince>, C<okular>, C<zathura>, C<xpdf>, C<gv>, C<xdg-open> or (on macOS)
+C<open>, or a path to a program. With C<auto>, the first of these that is
+installed is used: xpdf, evince, okular, zathura, atril, qpdfview, xdg-open
+(or open on macOS), gv. png and svg plots are shown with xdg-open or open
+when they are installed, since pdf viewers can't show them.
 
 B<-viewerscale> I<SCALE>
 If using gv as a viewer, scale (that is, magnify) the viewing area by
@@ -1080,9 +1085,8 @@ Hexdens requires a standard perl installation to produce postscript output.
 
 ghostscript (C<gs>) must  be installed to produce eps and pdf output.
 
-ghostview (C<gv>) or C<xpdf> must be installed if you want
-hexdens to launch viewers at the appropriate time. C<xpdf> is
-the preferred option. Use of other viewers is not supported.
+To show plots, a viewer must be installed: any pdf viewer, such as evince,
+okular, zathura or xpdf, or xdg-open (on macOS, open). See B<-viewer>.
 
 While not necessary for interactive mode, a perl readline
 package must be installed in order for readline support

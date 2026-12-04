@@ -591,8 +591,8 @@ I<FILE> is processed.
 
 =head2    Documentation:
 
-B<-h>
-print short(ish) help message.
+B<-h> B<-help> B<--help> B<-?>
+print short(ish) help message: the list of options.
 
 B<-man>
 view long documentation as unix man page. Broken on
@@ -2325,7 +2325,7 @@ EOSHH
    # them. So this list is actually misnamed.
 
     @Optlist_non_interactive = (
-        'h',            'v',             'i',         'listcolors:i',
+        'h|help|?',     'v',             'i',         'listcolors:i',
         'findcolors:s', 'listsymbols:i', 'ex:i',      'listfonts',
         'man',          'mandoc',        'poddoc',     'htmldoc',   'html',
         'pdfdoc',       'textdoc',       'version'
@@ -3581,6 +3581,7 @@ sub show_short_help {
             print $_, "\n";
         }
     }
+    print "\nFull documentation: hexdens -man, -textdoc or -html. Interactive mode: hexdens -i\n";
     iexit(0);
 }
 
@@ -8119,6 +8120,11 @@ sub test_command_line {
     ( $st, $out, $err ) = run_hexdens( $dir, '-h' );
     like( $out, qr/^Usage: hexdens/, '-h starts with usage' );
     like( $out, qr/-generatetest/, '-h lists options' );
+    for my $opt ( '--help', '-help', "'-?'" ) {
+        ( $st, $out, $err ) = run_hexdens( $dir, $opt );
+        like( $out, qr/^Usage: hexdens/, "$opt prints help" );
+        is( $err, '', "$opt: no error" );
+    }
 
     ( $st, $out, $err ) = run_hexdens( $dir, '-ps', 'nosuchfile.dat' );
     like( $err, qr/does not exist/, 'missing data file is reported' );

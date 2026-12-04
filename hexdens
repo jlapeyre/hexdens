@@ -618,9 +618,20 @@ print documentation as plain text to standard output.
 B<-poddoc>
 write the documentation in pod format to the file DOC.pod
 
-B<-pdfdoc>
-print documentation as a pdf file via latex. You must have latex and
-pdflatex installed.
+B<-pdfdoc> [I<METHOD>]
+write the documentation to the file hexdens.pdf. I<METHOD> is one of
+
+B<pandoc>: pod2html, then pandoc and LaTeX (the engine is set by the
+parameter C<$PdfLatex>, default pdflatex). Typeset, with a table of contents.
+
+B<groff>: pod2man, then groff and ps2pdf (from ghostscript). Formatted like
+a man page.
+
+B<browser>: pod2html, then headless chromium or google-chrome. Looks like
+the html documentation.
+
+Without I<METHOD>, the first of these that is installed and works is used,
+in this order. Use B<-v> to see the messages of the programs used.
 
 B<-paramfile>
 write parameter startup file template to the file .hexdens
@@ -1112,6 +1123,9 @@ a package named something like I<libterm-readline-gnu-perl>.
 
 The program I<ipe> is necessary for the B<-latexrun> option to process latex
 text.
+
+B<-pdfdoc> needs pandoc and LaTeX, or groff and ghostscript, or chromium or
+google-chrome. See B<-pdfdoc>.
 
 If the perl module I<File::Which> is installed then it is used to search for
 helper programs. On linux/unix, this is not necessary.
@@ -2139,7 +2153,7 @@ $IpeToIpe = 'ipetoipe ';
 # Command to launch your web browser
 $Browser = 'firefox';
 
-# command to make pdf from latex
+# LaTeX engine used by pandoc for -pdfdoc=pandoc
 $PdfLatex = 'pdflatex';
 
 # If true, print LaTeX expressions for numbers that can be processed
@@ -2308,7 +2322,7 @@ EOSHH
         'h|help|?',     'v',             'i',         'listcolors:i',
         'findcolors:s', 'listsymbols:i', 'ex:i',      'listfonts',
         'man',          'mandoc',        'poddoc',     'htmldoc',   'html',
-        'pdfdoc',       'textdoc',       'version'
+        'pdfdoc:s',     'textdoc',       'version'
     );
 
     # these are used both interactively and on the command line
@@ -3253,17 +3267,8 @@ EOSHH
             }
         }
         if ( exists $h->{pdfdoc} ) {
-            my $res = `pod2latex --help 2>&1 `;
-            if ( defined $res and $res =~ /Usage/ ) {
-                verbosesys "pod2latex -full  $ScriptName ";
-                verbosesys "$PdfLatex $ScriptName.tex ";
-                iexit(0);
-            }
-            else {
-                print STDERR
-		    "Can't find helper program pod2latex (broken perl installation?)\n";
-                iexit(0);
-            }
+            make_pdf_doc( $h->{pdfdoc} );
+            iexit(0);
         }
         if ( exists $h->{html} ) {
             show_html_page();
@@ -3555,6 +3560,95 @@ sub show_html_page {
           "Can't find helper program pod2html (broken perl installation?)\n";
         iexit(0);
     }
+}
+
+# Write the documentation to hexdens.pdf. $method is 'pandoc' (pod2html, then
+# pandoc and LaTeX), 'groff' (pod2man, then groff and ps2pdf), 'browser'
+# (pod2html, then a headless chromium or chrome), or '' to use the first of
+# these that is installed and works.
+sub make_pdf_doc {
+    my ($method) = @_;
+    my $out = 'hexdens.pdf';
+    my @browsers = qw(chromium chromium-browser google-chrome google-chrome-stable);
+    my %needs = (
+        pandoc  => [ [ 'pod2html' ], [ 'pandoc' ], [ $PdfLatex, qw(pdflatex xelatex lualatex) ] ],
+        groff   => [ [ 'pod2man' ], [ 'groff' ], [ 'ps2pdf' ] ],
+        browser => [ [ 'pod2html' ], \@browsers ],
+    );
+    my @order = qw(pandoc groff browser);
+    $method = '' unless defined $method;
+    if ( $method ne '' and not exists $needs{$method} ) {
+        herror("Unknown pdfdoc method '$method'. Use one of: @order.");
+        return;
+    }
+    require File::Temp;
+    my $dir = File::Temp::tempdir( CLEANUP => 1 );
+    my $html = sub {
+        system( $_[0], "--infile=$ScriptName", "--outfile=$dir/hexdens.html",
+            '--title=hexdens', '--noindex', "--cachedir=$dir" ) == 0;
+    };
+    my %make = (
+        pandoc => sub {
+            my ( $p2h, $pandoc, $latex ) = @_;
+            $html->($p2h)
+              and system( $pandoc, '-f', 'html', "$dir/hexdens.html", '-o', $out, '--toc',
+                "--pdf-engine=$latex", '-V', 'geometry:margin=1in' ) == 0;
+        },
+        groff => sub {
+            my ( $p2m, $groff, $ps2pdf ) = @_;
+            run_to_file( "$dir/hexdens.1", $p2m, '--center=hexdens',
+                "--release=hexdens v$VERSION", '--name=HEXDENS', $ScriptName )
+              and run_to_file( "$dir/hexdens.ps", $groff, '-man', '-Tps', "$dir/hexdens.1" )
+              and system( $ps2pdf, "$dir/hexdens.ps", $out ) == 0;
+        },
+        browser => sub {
+            my ( $p2h, $browser ) = @_;
+            $html->($p2h)
+              and system( $browser, '--headless', '--disable-gpu', '--no-pdf-header-footer',
+                "--print-to-pdf=$out", "file://$dir/hexdens.html" ) == 0;
+        },
+    );
+    my @missing;
+    foreach my $m ( $method eq '' ? @order : $method ) {
+        my @progs;
+        foreach my $alternatives ( @{ $needs{$m} } ) {
+            my ($found) = grep { defined } map { ourwhich($_) } grep { defined } @$alternatives;
+            if ( not defined $found ) {
+                push @missing, "$m needs " . join( ' or ', grep { defined } @$alternatives );
+                @progs = ();
+                last;
+            }
+            push @progs, $found;
+        }
+        next unless @progs;
+        verbose("Making $out with $m: @progs");
+        unlink($out);
+        my $ok;
+        {    # the helpers are noisy; show their messages only with -v
+            open( my $saved, '>&', \*STDERR ) or die;
+            open( STDERR, '>', '/dev/null' ) unless $Verbose;
+            $ok = $make{$m}->(@progs);
+            open( STDERR, '>&', $saved ) or die;
+        }
+        if ( $ok and -s $out ) {
+            print "Wrote $out (made with $m).\n";
+            return 1;
+        }
+        push @missing, "$m failed (use -v to see its messages)";
+    }
+    herror( "Could not make $out: " . join( '; ', @missing ) . '.' );
+    return;
+}
+
+# Run a command (a list, no shell) and write its standard output to $file.
+sub run_to_file {
+    my ( $file, @cmd ) = @_;
+    open( my $from, '-|', @cmd ) or return;
+    my $text = do { local $/; <$from> };
+    close($from) or return;
+    open( my $to, '>', $file ) or return;
+    print $to $text;
+    return close($to);
 }
 
 # Evaluate the perl code in parameter file $file in package Hexdens, so that
@@ -8248,6 +8342,27 @@ EOF2
 }
 
 # Plots go through ghostscript for eps and pdf. Skipped if gs is not installed.
+# -pdfdoc with each method whose programs are installed.
+sub test_pdfdoc {
+    my %needs = (
+        pandoc  => [ ['pandoc'], [ $Hexdens::PdfLatex, qw(pdflatex xelatex lualatex) ] ],
+        groff   => [ ['groff'], ['ps2pdf'] ],
+        browser => [ [qw(chromium chromium-browser google-chrome google-chrome-stable)] ],
+    );
+    foreach my $m (qw(pandoc groff browser)) {
+      SKIP: {
+            my @missing = grep { !grep { Hexdens::ourwhich($_) } @$_ } @{ $needs{$m} };
+            skip "pdfdoc=$m: programs not installed", 1 if @missing;
+            my $dir = tempdir( CLEANUP => 1 );
+            my ( $st, $out ) = run_hexdens( $dir, "-pdfdoc=$m" );
+            like( slurp("$dir/hexdens.pdf") // '', qr/^%PDF-/, "pdfdoc=$m writes hexdens.pdf" );
+        }
+    }
+    my $dir = tempdir( CLEANUP => 1 );
+    my ( $st, $out, $err ) = run_hexdens( $dir, '-pdfdoc=bogus' );
+    like( $err, qr/Unknown pdfdoc method/, 'pdfdoc: unknown method is reported' );
+}
+
 sub test_ghostscript {
   SKIP: {
         skip 'ghostscript (gs) not found', 5 unless Hexdens::ourwhich('gs');
@@ -8299,6 +8414,7 @@ sub run {
     test_viewers();
     test_tile_sizes();
     test_ghostscript();
+    test_pdfdoc();
     test_example_snapshots();
     done_testing();
 }

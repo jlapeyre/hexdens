@@ -1,6 +1,3 @@
-* -pdfdoc needs pod2latex, which is no longer part of Perl. Fix it (e.g.
-  pod2pdf or pandoc) or remove the option.
-
 * add ability to write tick labels with numbers multiplied by powers
   of ten, so that the power of ten can be put into the label.
   Also the ability to use scientific notation on the tick labels.

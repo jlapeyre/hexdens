@@ -2924,7 +2924,7 @@ EOSHH
     sub load_parameters {
         my ($fname) = @_;
         $fname = 'save.hexdens' unless defined $fname and not $fname =~ /^\s*$/;
-        do $fname;
+        load_param_file($fname);
         choose_font_names($Font) if defined $Font;
     }
 
@@ -3650,18 +3650,35 @@ sub show_html_page {
     }
 }
 
+# Evaluate the perl code in parameter file $file in package Hexdens, so that
+# assignments like `$PlotWidth = 12;` set the program's variables.
+# (`do FILE` would compile it in package main, and since perl 5.26 `do`
+# no longer finds files in the current directory without a leading ./)
+sub load_param_file {
+    my ($file) = @_;
+    open my $fh, '<', $file or do {
+        hwarn("Can't read parameter file '$file': $!");
+        return;
+    };
+    my $code = do { local $/; <$fh> };
+    close($fh);
+    eval "package Hexdens; no strict 'vars';\n#line 1 \"$file\"\n$code\n; 1"
+      or hwarn("Error in parameter file '$file': $@");
+    return;
+}
+
 #  Read parameters from the files .hexdens
 #  and infilename.p and eval the perl code therein.
 sub initialize {
     if ( -e $Initfilename ) {
         verbose("Reading parameters from '$Initfilename'.");
-        do $Initfilename;
+        load_param_file($Initfilename);
     }
     else { verbose("Parameter file '$Initfilename' not found. Not loading."); }
     if ( defined $Infile ) {
         my $pfile = $Infile . "." . "p";
         if ( -e $pfile ) {
-            do $pfile;
+            load_param_file($pfile);
             verbose "Reading parameters from '$pfile'.";
         }
     }
@@ -8305,6 +8322,35 @@ EOB
     is( ps_md5("$dir/tr1.dat.ps"), $cl, 'batch plot is the same as command line plot' );
 }
 
+# Parameter files: .hexdens, infile.p, and save/load.
+sub test_parameter_files {
+    my $dir = tempdir( CLEANUP => 1 );
+    spew( "$dir/show", "show cmlo\nexit\n" );
+    spew( "$dir/.hexdens", "\$ColorMapLo = 0.4;\n" );
+    my ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'show' );
+    like( $out, qr/^ColorMapLo = 0\.4$/m, '.hexdens sets parameters' );
+    is( $err, '', '.hexdens: no errors' );
+
+    spew( "$dir/.hexdens", "\$ColorMapLo = ;\n" );
+    ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'show' );
+    like( $err, qr/Error in parameter file '\.hexdens'/, 'error in .hexdens is reported' );
+    unlink("$dir/.hexdens");
+
+    run_hexdens( $dir, '-ps', '-ex', 3 );    # writes tr1.dat
+    run_hexdens( $dir, '-ps', '-tri', '-cmlo', '0.5', '-outfile', 'cl', 'tr1.dat' );
+    spew( "$dir/tr1.dat.p", "\$ColorMapLo = 0.5;\n" );
+    run_hexdens( $dir, '-ps', '-tri', '-outfile', 'pf', 'tr1.dat' );
+    unlink("$dir/tr1.dat.p");
+    run_hexdens( $dir, '-ps', '-tri', '-outfile', 'none', 'tr1.dat' );
+    my $cl = ps_md5("$dir/cl");
+    isnt( $cl, ps_md5("$dir/none"), 'cmlo changes the plot' );
+    is( ps_md5("$dir/pf"), $cl, 'infile.p sets parameters' );
+
+    spew( "$dir/b", "set cmlo 0.7\nsave\nset cmlo 0.1\nload\nshow cmlo\nexit\n" );
+    ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'b' );
+    like( $out, qr/^ColorMapLo = 0\.7$/m, 'save and load restore parameters' );
+}
+
 # Plots go through ghostscript for eps and pdf. Skipped if gs is not installed.
 sub test_ghostscript {
   SKIP: {
@@ -8346,6 +8392,7 @@ sub run {
     test_command_line();
     test_data_formats();
     test_batch();
+    test_parameter_files();
     test_ghostscript();
     test_example_snapshots();
     done_testing();

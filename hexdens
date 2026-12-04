@@ -3560,20 +3560,11 @@ our ( $Xlo,  $Xhi,  $Ylo,  $Yhi );     # 'window' units
 our ( $DXlo, $DXhi, $DYlo, $DYhi );    # limits in  physical data units
 our ( $XBlo, $XBhi, $YBlo, $YBhi );    # with padding
 
-# a few things that are written at the top of the PostScript file.
-our ( $DocTypeLine, $ShowPage, $PaperComments );
-
 ######################################
 
 # ps command to switch colors; ps procedure to
 # draw polygon; ps procedure for filling polygon
 our ( $SetDensityColor, $Polypath, $WhichFill );
-# will be computed by gs and then inserted into file on second pass.
-our $BoundingBox = '';
-our $WhiteBox = '';
-# for postscript
-our $PageSize      = '';
-our $TranslatePlot = '';
 
 sub strip_spaces {
     my ($s) = @_;
@@ -4726,11 +4717,11 @@ sub make_landscape_com {
 EOLL
 }
 
-sub set_initial_top_matter {
-    $DocTypeLine = "%!PS-Adobe-2.0";
-    $ShowPage    = 'showpage';
-
-    $PaperComments = <<'EOPAP';
+# Return a new PostScript header: the parts of the file that differ between
+# plain PostScript and eps/pdf output. write_output() fills in the bounding
+# box etc. for eps/pdf. A new header is made for each plot.
+sub new_ps_header {
+    my $paper = <<'EOPAP';
 
 %%DocumentPaperSizes: letter
 %%BeginSetup
@@ -4741,8 +4732,16 @@ sub set_initial_top_matter {
 } stopped cleartomark
 %%EndSetup
 EOPAP
-
-}    # emacs parser complains here, but it is wrong.
+    return {
+        doctype   => "%!PS-Adobe-2.0",
+        showpage  => 'showpage',
+        paper     => $paper,    # paper size comments
+        bbox      => '',        # bounding box, computed by gs
+        whitebox  => '',
+        pagesize  => '',
+        translate => '',
+    };
+}
 
 sub real_show {
     my $x = shift;
@@ -6407,8 +6406,9 @@ sub get_kdialog_openfilename {
 
     # must call create_interspersed_postscript above first.
     sub set_prolog_string {
+        my ($header) = @_;
         $prolog = make_prolog( $keycolorboxes_com, $drawkey_com, $trihex_com,
-            $alltrihex_com, $landscape_com, $font_declarations_com );
+            $alltrihex_com, $landscape_com, $font_declarations_com, $header );
     }
 
     sub create_post_prolog_strings {
@@ -6447,6 +6447,7 @@ sub get_kdialog_openfilename {
     }
 
     sub make_entire_postscript_file {
+        my ($header) = @_;
 	my $drawframe = '';
 	$drawframe = 'drawframe' if $FrameDraw == TRUE;
         my $string = <<"EPS";
@@ -6464,7 +6465,7 @@ $xlabel
 $ylabel
 $marks
 $drawkey_com
-$ShowPage
+$header->{showpage}
 %%EOF
 EPS
 
@@ -6474,10 +6475,10 @@ EPS
 
     #
     sub print_ps_file {
-        my $outfile = shift;
+        my ( $outfile, $header ) = @_;
         open my $PSH, '>' , $outfile
           or die "Unable to open the file '$outfile' for writing";
-        print $PSH make_entire_postscript_file();
+        print $PSH make_entire_postscript_file($header);
         close($PSH);
     }    # end print_ps_file(...
 
@@ -6485,14 +6486,16 @@ EPS
 
 #*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
 
-# Create nearly all the postscript code.
+# Create nearly all the postscript code. Returns the PostScript header,
+# which write_output() needs.
 sub prepare_ps_file {
     set_polygon_params();
     setup_mixed_fonts();
-    set_initial_top_matter();
+    my $header = new_ps_header();
     create_interspersed_postscript();
-    set_prolog_string();
+    set_prolog_string($header);
     create_post_prolog_strings();
+    return $header;
 }
 
 =begin comment
@@ -6527,8 +6530,9 @@ seem to be useful. In converting the eps to pdf, the gs arguments -dDEVICEWIDTHP
 =cut
 
 sub write_output {
+    my ($header) = @_;
     verbose "Writing $PSFormat output...";
-    $BoundingBox = '';
+    $header->{bbox} = '';
     if ( $WriteBBox == TRUE or $PSFormat eq 'eps' or $PSFormat eq 'pdf' ) {
         if ( not defined $PostScriptInterpreter
             or $PostScriptInterpreter eq '' )
@@ -6536,7 +6540,7 @@ sub write_output {
             herror("Can't create eps,pdf, and bounding box. No ghostscript");
         }
         verbose "PostScript Pass 1.";
-        print_ps_file( $Psfile . ".tmp" );
+        print_ps_file( $Psfile . ".tmp", $header );
 # Computing the bbox for eps files would be a PITA.
 # I assume a ghostscript interpreter is present and
 # ask it to compute the bbox.
@@ -6544,9 +6548,9 @@ sub write_output {
             " -q -dNOPAUSE -dBATCH -sDEVICE=bbox ";
         my $bboxcom = "$BBoxCommand \"$Psfile.tmp\" $Getstderr";
         verbose $bboxcom;
-        $BoundingBox = `$bboxcom`;
-        chomp($BoundingBox);
-        my @lines = split( '\n', $BoundingBox );
+        $header->{bbox} = `$bboxcom`;
+        chomp($header->{bbox});
+        my @lines = split( '\n', $header->{bbox} );
 
         foreach (@lines) {
             if ( not /^\%\%/ ) {
@@ -6573,8 +6577,8 @@ sub write_output {
                     verbose(
                         "Plot too big, rescaling PlotWidth from $PlotWidth.");
                     $PlotWidth *= 0.9;
-                    prepare_ps_file();
-                    write_output();
+                    my $new_header = prepare_ps_file();
+                    write_output($new_header);
                     check_viewer();
                     return undef;
                 }
@@ -6585,9 +6589,9 @@ sub write_output {
             }
             $outline[$i] = join( " ", @bnums );
 
-            $WhiteBox = '';
+            $header->{whitebox} = '';
             if ( $WhiteBoxDraw == TRUE ) {
-                $WhiteBox = <<"WHITEEOL";
+                $header->{whitebox} = <<"WHITEEOL";
                        % draw white box to keep foreign bbox from clobbering margins
 		       gsave
                        1 setlinewidth
@@ -6604,38 +6608,37 @@ sub write_output {
 WHITEEOL
             }    # end  if ($WhiteBoxDraw == TRUE)
         }
-        $BoundingBox   = $outline[0] . "\n" . $outline[1];
-        $BoundingBox   = "\n" . $BoundingBox;
-        $PageSize      = "\n";
-        $TranslatePlot = '';
+        $header->{bbox}      = "\n" . $outline[0] . "\n" . $outline[1];
+        $header->{pagesize}  = "\n";
+        $header->{translate} = '';
 
         verbose "PSFormat is $PSFormat.";
         if ( $PSFormat eq 'ps' ) {
-            set_prolog_string();
+            set_prolog_string($header);
             $Outfile = $Psfile;
-            print_ps_file($Outfile);
+            print_ps_file( $Outfile, $header );
         }
         if ( $PSFormat eq 'eps' or $PSFormat eq 'pdf' ) {
             verbose "PostScript Pass 2, writing eps.";
-            $DocTypeLine = "%!PS-Adobe-3.0 EPSF-3.0";
+            $header->{doctype} = "%!PS-Adobe-3.0 EPSF-3.0";
 
 #  this PageSize seem not useful and screw up epstopdf probably because they are wrong
-#	    $PageSize = "\n<< /PageSize [$xwidth $ywidth] >> setpagedevice\n";
-            $TranslatePlot = " -$ox1 -$oy1 translate";
-            $ShowPage      = '';
-            $PaperComments = '';
-            set_prolog_string();
+#	    $header->{pagesize} = "\n<< /PageSize [$xwidth $ywidth] >> setpagedevice\n";
+            $header->{translate} = " -$ox1 -$oy1 translate";
+            $header->{showpage}  = '';
+            $header->{paper}     = '';
+            set_prolog_string($header);
             if ( $PSFormat eq 'eps' ) {
                 $Outfile = $Epsfile;
-                print_ps_file($Outfile);
+                print_ps_file( $Outfile, $header );
             }
             else {    # for pdf file
-                print_ps_file("$Psfile.tmp");
+                print_ps_file( "$Psfile.tmp", $header );
             }
         }
         if ( $PSFormat eq 'pdf' ) {
             verbose "PostScript Pass 3, writing pdf.";
-            verbose "Plot translation for pdf: $TranslatePlot.";
+            verbose "Plot translation for pdf: $header->{translate}.";
             $Outfile = $Pdffile;
             my $com =
 "$PostScriptInterpreter -q -dBATCH -dNOPAUSE -sFONTPATH='$FontPath' $PostScriptInterpreterOptions "
@@ -6653,7 +6656,7 @@ WHITEEOL
     else {
         $Outfile = $Psfile;
         verbose "Writing plain PostScript file $Outfile.";
-        print_ps_file($Outfile);
+        print_ps_file( $Outfile, $header );
     }
     verbosesys "rm -f \"$Psfile" . ".tmp\"";
     signal_viewer($Outfile);
@@ -6670,7 +6673,7 @@ WHITEEOL
 sub make_prolog {
 
     my ( $keycolorboxes_com, $drawkey_com, $trihex_com, $alltrihex_com,
-        $landscape_com, $font_declarations_com )
+        $landscape_com, $font_declarations_com, $header )
       = @_;
 
     my $lengthofside =
@@ -6688,11 +6691,11 @@ sub make_prolog {
 
 ### A very long string follows
     $string = <<"TOPEOL";
-$DocTypeLine$BoundingBox$PageSize$TranslatePlot
+$header->{doctype}$header->{bbox}$header->{pagesize}$header->{translate}
 %%Title: (Density plot of $Infile)
 %%Creator: hexdens v$VERSION
 %%Orientation: Portrait
-%%Pages: 1$PaperComments
+%%Pages: 1$header->{paper}
 %%Magnification: 1.0000
 %%EndComments
 
@@ -6700,7 +6703,7 @@ $DocTypeLine$BoundingBox$PageSize$TranslatePlot
 %/PolyDensDict 200 dict def
 %PolyDensDict begin
 
-$WhiteBox
+$header->{whitebox}
 
 /in {72 mul} def  %  convert points to inches
 /cm {28 mul} def  %  convert points to cm
@@ -7946,8 +7949,8 @@ sub plot_or_replot {
         $outfilebase = $Infile;
     }
     set_output_file_names($outfilebase);
-    prepare_ps_file();
-    write_output();
+    my $header = prepare_ps_file();
+    write_output($header);
     check_viewer();
     return undef;
 }
@@ -8310,6 +8313,15 @@ EOB
     my $cl = ps_md5("$dir/ex3.ps");
     isnt( $cl, 'missing', 'example 3 written' );
     is( ps_md5("$dir/tr1.dat.ps"), $cl, 'batch plot is the same as command line plot' );
+
+    # Settings from an eps/pdf plot must not leak into a later ps plot.
+    spew( "$dir/b3", "set nodisplay\nset tri\nset pdf\nset outfile first\nplot tr1.dat\n"
+          . "set ps\nset outfile second\nreplot\nexit\n" );
+    spew( "$dir/b4", "set nodisplay\nset tri\nset ps\nset outfile fresh\nplot tr1.dat\nexit\n" );
+    run_hexdens( $dir, '-batch', 'b3' );
+    run_hexdens( $dir, '-batch', 'b4' );
+    isnt( ps_md5("$dir/fresh.ps"), 'missing', 'ps plot written' );
+    is( ps_md5("$dir/second.ps"), ps_md5("$dir/fresh.ps"), 'ps plot after a pdf plot is the same as a fresh ps plot' );
 }
 
 # Parameter files: .hexdens, infile.p, and save/load.

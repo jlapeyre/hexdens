@@ -1643,10 +1643,12 @@ sub Shell::quote_complex_interactive_command_args {
     return $s unless defined $1;
     my $com = $1;
     my $arg = $2;
-    if (    exists $h->{$com}
-        and ref( $h->{$com} ) eq 'HASH'
-        and exists $h->{$com}->{VALTYPE}
-        and $h->{$com}->{VALTYPE} eq 'string' )
+    my $hand = $h->{$com};
+    # a handler becomes an array of handlers once it has been used
+    $hand = $hand->[0] if ref($hand) eq 'ARRAY' and @$hand == 1;
+    if (    ref($hand) eq 'HASH'
+        and exists $hand->{VALTYPE}
+        and $hand->{VALTYPE} eq 'string' )
     {
         return $s if $arg =~ /^\s*[\'\"]/;
         return ( $com . " '" . $arg . "'" );
@@ -8052,6 +8054,10 @@ EOOUT
         'batch: invalid value is reported' );
     like( $err, qr/Unknown option: bogus/,    'batch: unknown option is reported' );
     unlike( $err, qr/Use of uninitialized/, 'batch: no warnings' );
+
+    spew( "$dir/bt", "set title My first plot\nset title My second plot\nshow title\nexit\n" );
+    ( $st, $out ) = run_hexdens( $dir, '-batch', 'bt' );
+    like( $out, qr/^Title = 'My second plot'$/m, 'batch: a string option can be set twice without quotes' );
 
     # A plot made with batch commands is the same as the same plot made from the command line.
     run_hexdens( $dir, '-ps', '-ex', 3 );

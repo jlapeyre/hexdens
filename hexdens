@@ -3730,6 +3730,11 @@ sub polygon_fill_proc {
     # These are all visible to a handful of routines in this block.
     my ( @Xs, @Ys, @V, @b, @nlin );
 
+    # Measured from the data by read_data(), for tile_sizes(): whether the
+    # data is on a grid, and the (squared) distance and the x and y
+    # distances from the first point to its nearest neighbors.
+    my ( $is_grid, $min_dist, $xmin_dist, $ymin_dist );
+
 =begin comment
 
  read_data():
@@ -3927,9 +3932,7 @@ sub process_data_file_line {
         my $sum = 0;
         $max_v = undef;
         $min_v = undef;
-        my $min_dist  = -1;
-        my $xmin_dist = -1;
-        my $ymin_dist = -1;
+        ( $is_grid, $min_dist, $xmin_dist, $ymin_dist ) = ( FALSE, -1, -1, -1 );
         my $dist;
         @Xs   = @Ys   = @V    = ();
         $XBlo = $XBhi = $YBlo = $YBhi = undef;
@@ -3947,8 +3950,7 @@ sub process_data_file_line {
         if ( $GridDataFile == TRUE or
 	     ($DetectDataFormat == TRUE and $data_file_format eq 'grided_data'  ) ) {
             read_data_inner_grid($file);
-	    $XLengthOfSide=1;
-	    $YLengthOfSide=1;
+	    $is_grid = TRUE;
         }
         elsif ( $DetectDataFormat == TRUE and $data_file_format eq 'single_col_data'  ) {
             herror "Single column data format not yet supported.";
@@ -3977,30 +3979,27 @@ sub process_data_file_line {
 	data_file_nx_set(scalar(@Xs));
 	data_file_ny_set(scalar(@Ys));
 	data_file_nv_set(scalar(@V));
+        # Measure the distances from the first point to its nearest
+        # neighbors, used by tile_sizes().
         for ( $i = 0 ; $i < @Xs ; $i++ ) {
-            if ( $AutoLength == TRUE and $i != 0 ) {
-                if ( $SameUnits == TRUE ) {
-                    $dist =
-                      ( $Xs[0] - $Xs[$i] ) * ( $Xs[0] - $Xs[$i] ) +
-                      ( $Ys[0] - $Ys[$i] ) * ( $Ys[0] - $Ys[$i] );
-                    if ( $dist < $min_dist or $min_dist == -1 ) {
-                        $min_dist = $dist;
-                    }
+            if ( $i != 0 ) {
+                $dist =
+                  ( $Xs[0] - $Xs[$i] ) * ( $Xs[0] - $Xs[$i] ) +
+                  ( $Ys[0] - $Ys[$i] ) * ( $Ys[0] - $Ys[$i] );
+                if ( $dist < $min_dist or $min_dist == -1 ) {
+                    $min_dist = $dist;
                 }
-                else {
-                    $dist = abs( $Xs[0] - $Xs[$i] );
-                    if ( $dist > 0
-                        and ( $dist < $xmin_dist or $xmin_dist == -1 ) )
-                    {
-                        $xmin_dist = $dist;
-                        verbose("Setting xmin $dist ->  $xmin_dist at i=$i.");
-                    }
-                    $dist = abs( $Ys[0] - $Ys[$i] );
-                    if ( $dist > 0
-                        and ( $dist < $ymin_dist or $ymin_dist == -1 ) )
-                    {
-                        $ymin_dist = $dist;
-                    }
+                $dist = abs( $Xs[0] - $Xs[$i] );
+                if ( $dist > 0
+                    and ( $dist < $xmin_dist or $xmin_dist == -1 ) )
+                {
+                    $xmin_dist = $dist;
+                }
+                $dist = abs( $Ys[0] - $Ys[$i] );
+                if ( $dist > 0
+                    and ( $dist < $ymin_dist or $ymin_dist == -1 ) )
+                {
+                    $ymin_dist = $dist;
                 }
             }
             $sum += $V[$i];
@@ -4019,47 +4018,23 @@ sub process_data_file_line {
             $max_v = $V[$i] if $V[$i] > $max_v;
             $min_v = $V[$i] if $V[$i] < $min_v;
         }
-        if ( $SameUnits == TRUE and $min_dist <= 0 ) {
+        if ( $AutoLength == TRUE and $SameUnits == TRUE and $min_dist <= 0 ) {
             herror("Can't find distance between points automatically");
             iexit(0);
         }
         verbose("Got Xlo=$DXlo, Xhi=$DXhi, Ylo=$DYlo, Yhi=$DYhi.");
-        if ( $AutoLength == TRUE ) {
-            if ( $NumberOfSides == 4 ) {
-                if ( $SameUnits == TRUE ) {
-                    $LengthOfSide = sqrt($min_dist);
-                }
-                else {
-                    $LengthOfSide  = $xmin_dist;
-                    $XLengthOfSide = $xmin_dist;
-                    $YLengthOfSide = $ymin_dist;
-                    verbose "X Nearest neighbor distance is " . $xmin_dist . '.';
-                    verbose "Y Nearest neighbor distance is " . $ymin_dist . '.';
-                }
-            }
-            elsif ( $NumberOfSides == 6 ) {
-                $LengthOfSide = sqrt($min_dist) * 1 / sqrt(3);
-            }
-            elsif ( $NumberOfSides == 0 ) {
-                $LengthOfSide = sqrt($min_dist) / 2;
-            }
-            elsif ( $NumberOfSides == 3 ) {
-                $LengthOfSide = sqrt($min_dist) * 1 / sqrt(3);
-            }
-        }
-        if ( $SameUnits == TRUE ) {
-            verbose "Nearest neighbor distance is " . sqrt($min_dist) . '.';
-            $XLengthOfSide = $LengthOfSide;
-            $YLengthOfSide = $LengthOfSide;
-        }
+        verbose "Nearest neighbor distance is " . sqrt($min_dist) . '.' if $min_dist >= 0;
+        verbose "X Nearest neighbor distance is $xmin_dist.";
+        verbose "Y Nearest neighbor distance is $ymin_dist.";
         verbose "Sum of data values $sum.";
 
         # Allow for width of hexes on edge
 	# sometimes want this, sometimes not ?
-	$DXlo -= $XLengthOfSide/2;
-	$DYlo -= $YLengthOfSide/2;
-	$DXhi += $XLengthOfSide/2;
-	$DYhi += $YLengthOfSide/2;
+        my ( undef, $xside, $yside ) = tile_sizes();
+	$DXlo -= $xside/2;
+	$DYlo -= $yside/2;
+	$DXhi += $xside/2;
+	$DYhi += $yside/2;
 
         # override with  user supplied values if defined.
         $DXlo = $Xmin if defined $Xmin;
@@ -4073,6 +4048,36 @@ sub process_data_file_line {
 
         return 1;
     }    # end read_data()
+
+    # Return the tile side lengths (side, x side, y side) for plotting the
+    # data read by read_data(): the settings $LengthOfSide, $XLengthOfSide
+    # and $YLengthOfSide, adjusted for grid data, and computed from the
+    # nearest-neighbor distances if autolength is set. The settings are
+    # not changed.
+    sub tile_sizes {
+        my ( $side, $xside, $yside ) = ( $LengthOfSide, $XLengthOfSide, $YLengthOfSide );
+        $xside //= $side;    # x and y side lengths default to the side length
+        $yside //= $side;
+        ( $xside, $yside ) = ( 1, 1 ) if $is_grid;
+        if ( $AutoLength == TRUE ) {
+            if ( $NumberOfSides == 4 ) {
+                if ( $SameUnits == TRUE ) {
+                    $side = sqrt($min_dist);
+                }
+                else {
+                    ( $side, $xside, $yside ) = ( $xmin_dist, $xmin_dist, $ymin_dist );
+                }
+            }
+            elsif ( $NumberOfSides == 6 or $NumberOfSides == 3 ) {
+                $side = sqrt($min_dist) / sqrt(3);
+            }
+            elsif ( $NumberOfSides == 0 ) {
+                $side = sqrt($min_dist) / 2;
+            }
+        }
+        ( $xside, $yside ) = ( $side, $side ) if $SameUnits == TRUE;
+        return ( $side, $xside, $yside );
+    }
 
     sub set_window_coordinates {
         $Xlo = 0;
@@ -6639,10 +6644,11 @@ sub make_prolog {
         $landscape_com, $font_declarations_com, $header )
       = @_;
 
+    my ( $side, $xside, $yside ) = tile_sizes();
     my $lengthofside =
-      $LengthOfSide * ( $Xhi - $Xlo ) / ( $DXhi - $DXlo );   # correct scaling ?
-    my $xlengthofside = $XLengthOfSide * ( $Xhi - $Xlo ) / ( $DXhi - $DXlo );
-    my $ylengthofside = $YLengthOfSide * ( $Yhi - $Ylo ) / ( $DYhi - $DYlo );
+      $side * ( $Xhi - $Xlo ) / ( $DXhi - $DXlo );   # correct scaling ?
+    my $xlengthofside = $xside * ( $Xhi - $Xlo ) / ( $DXhi - $DXlo );
+    my $ylengthofside = $yside * ( $Yhi - $Ylo ) / ( $DYhi - $DYlo );
     my $string;
     my $square_root_of_three = sprintf( "%.6f", sqrt(3) / 2 );
 #    my $xlo_in_window_coords = data_to_window_transform_x($XBlo);
@@ -8356,6 +8362,25 @@ sub test_outfile_suffix {
     like( slurp("$d/three.dat.ps") // '', qr/^drawkey$/m, 'key drawn for three-column data after two-column data' );
 }
 
+# Tile side lengths computed for a plot don't change the settings.
+sub test_tile_sizes {
+    my $dir = tempdir( CLEANUP => 1 );
+    run_hexdens( $dir, '-ps', '-ex', 1 );    # writes sq1.dat
+    spew( "$dir/grid.dat", join( '', map { my $y = $_; join( ' ', map { $_ * $y } 0 .. 5 ) . "\n" } 0 .. 5 ) );
+    my $set = "set noautolength\nset xsidelength 0.5\nset ysidelength 0.5\n";
+    spew( "$dir/b", "set nodisplay\nset ps\n${set}plot grid.dat\nshow xsidelength\nset outfile after\nplot sq1.dat\nexit\n" );
+    spew( "$dir/c", "set nodisplay\nset ps\n${set}set outfile fresh\nplot sq1.dat\nexit\n" );
+    my ( $st, $out ) = run_hexdens( $dir, '-batch', 'b' );
+    run_hexdens( $dir, '-batch', 'c' );
+    like( $out, qr/^XLengthOfSide = 0\.5$/m, 'plotting grid data does not change xsidelength' );
+    isnt( ps_md5("$dir/fresh.ps"), 'missing', 'square plot written' );
+    is( ps_md5("$dir/after.ps"), ps_md5("$dir/fresh.ps"), 'plot after grid data is the same as a fresh plot' );
+
+    my $err;
+    ( $st, $out, $err ) = run_hexdens( $dir, '-ps', '-noautolength', '-sidelength', '0.5', 'sq1.dat' );
+    is( $err, '', 'x and y side lengths default to the side length' );
+}
+
 # Viewers, using fake xpdf and gv programs that log how they are called.
 # The fake gv stays running for a few seconds and logs reload signals.
 sub test_viewers {
@@ -8463,6 +8488,7 @@ sub run {
     test_parameter_files();
     test_outfile_suffix();
     test_viewers();
+    test_tile_sizes();
     test_ghostscript();
     test_example_snapshots();
     done_testing();

@@ -1290,10 +1290,10 @@ sub Shell::set_options {
         $st =~ s/\"/\\\"/g;    # escape the double quotes
         no warnings 'all';     # we handle user error
         if ( $InterpolateCmd == TRUE ) {
-            &Hexdens::verbose( "Evaluating input:" . "\$st1 = \"$st\"" )
+            Hexdens::verbose( "Evaluating input:" . "\$st1 = \"$st\"" )
               ;                # do interpolations
             $res = eval "\$st1 = \"$st\"";    # do interpolations
-            &Hexdens::verbose( "Evaluated input:'" . $res . "', $st1" );
+            Hexdens::verbose( "Evaluated input:'" . $res . "', $st1" );
         }
         else {
             $st1 = $st;
@@ -1309,7 +1309,7 @@ sub Shell::set_options {
             }
             return undef;
         }
-        &Hexdens::verbose( "parsing:'" . $st1 . "'" );
+        Hexdens::verbose( "parsing:'" . $st1 . "'" );
 
         #  warn "WARNING $@" if $@;
         $st1 = quote_complex_interactive_command_args($st1);
@@ -1318,7 +1318,7 @@ sub Shell::set_options {
             print STDERR "No argument supplied.\n";
             return;
         }
-        &Hexdens::verbose( "words: " . join( ":", @ARGV ) );
+        Hexdens::verbose( "words: " . join( ":", @ARGV ) );
         $ARGV[0] = '-' . $ARGV[0] unless $ARGV[0] =~ /^\-/;
         return undef unless GetOptions( \%h, @Hexdens::Optlist );
         if ( @ARGV > 0 ) {
@@ -1410,7 +1410,7 @@ sub Shell::command_completion_function {
     },
     '!' => sub { my $s = `$_[0]`; chomp($s); $s },
     'fshow' =>
-        sub { &Hexdens::print_all_parameters( $_[0] ); return undef },
+        sub { Hexdens::print_all_parameters( $_[0] ); return undef },
     'gset' => sub {
 	my ($opt) = @_;
 	my ($arg,$h);
@@ -1422,7 +1422,7 @@ sub Shell::command_completion_function {
 		return;
 	    }
 	    if ( ref($h) ne 'ARRAY' and exists $h->{GUI} and  $h->{GUI} eq 'inputfile' ) {
-		    $arg = &Hexdens::get_kdialog_openfilename();
+		    $arg = Hexdens::get_kdialog_openfilename();
 	    }
 	    else {
 		print "Can't gset that option\n";
@@ -1436,23 +1436,23 @@ sub Shell::command_completion_function {
             return undef;
         },
         'read' => sub {
-            &Hexdens::read_data( Text::ParseWords::shellwords( $_[0] ) );
+            Hexdens::read_data( Text::ParseWords::shellwords( $_[0] ) );
             return undef;
         },
 	'data_info' => \&Hexdens::data_file_info_print,
 # undef outfile here so that subsequent plots recompute the outfilename based on input file
         'example' => sub {
             my $n =  $_[0];
-            &Hexdens::setup_example_plots();
-            if ( not defined $n or not &Hexdens::is_posint($n) or $n > $Hexdens::NumberOfExamplePlots ) {
-                &Hexdens::herror("example needs an example number between 1 and $Hexdens::NumberOfExamplePlots");
+            Hexdens::setup_example_plots();
+            if ( not defined $n or not Hexdens::is_posint($n) or $n > $Hexdens::NumberOfExamplePlots ) {
+                Hexdens::herror("example needs an example number between 1 and $Hexdens::NumberOfExamplePlots");
                 return;
             }
-            &Hexdens::do_example( $_[0], 1 );
+            Hexdens::do_example( $_[0], 1 );
         },
-        'man'  => sub { &Hexdens::show_man_page();  undef; },
-        'html' => sub { &Hexdens::show_html_page(); undef; },
-        'textdoc' => sub { &Hexdens::process_command_line_options({ textdoc => 1} ) },
+        'man'  => sub { Hexdens::show_man_page();  undef; },
+        'html' => sub { Hexdens::show_html_page(); undef; },
+        'textdoc' => sub { Hexdens::process_command_line_options({ textdoc => 1} ) },
         'demo' => sub {
             if (defined($_[0]) && $_[0] ne '' ) {
                  $Hexdens::DoAllExamples = $_[0];
@@ -1460,12 +1460,12 @@ sub Shell::command_completion_function {
             else {
                 $Hexdens::DoAllExamples = 0;
             }
-            &Hexdens::do_all_examples();
+            Hexdens::do_all_examples();
             undef;
         },
-        'h' => sub { &Hexdens::show_short_help(); undef; },
-        'save' => sub { &Hexdens::dump_parameters(@_); },
-        'load' => sub { &Hexdens::load_parameters(@_); },
+        'h' => sub { Hexdens::show_short_help(); undef; },
+        'save' => sub { Hexdens::dump_parameters(@_); },
+        'load' => sub { Hexdens::load_parameters(@_); },
     );
 
     # perl gnu readline is a miserably fucked up package.
@@ -1478,12 +1478,12 @@ sub Shell::command_completion_function {
 sub Shell::start_readline {
     $term = Term::ReadLine->new('hexdens');
     my $module_name = $term->ReadLine();
-    &Hexdens::verbosen("Using readline module: $module_name.");
+    Hexdens::verbosen("Using readline module: $module_name.");
     if ($module_name eq 'Term::ReadLine::Gnu') {
-        &Hexdens::verbose( "Command line completion enabled.");
+        Hexdens::verbose( "Command line completion enabled.");
     }
     else {
-        &Hexdens::verbose("No support for command line completion.");
+        Hexdens::verbose("No support for command line completion.");
     }
     $term->MinLine(3); # min linelength for history. my hack makes this useless
     eval '$term->read_history( ".history.hexdens", 0, 5000 )';
@@ -1521,7 +1521,7 @@ sub Shell::run_shell {
     $ComActs{help} = sub {
             my ($opt) = @_;
             if ( defined $opt ) {
-                $opt = &Hexdens::strip_spaces($opt);
+                $opt = Hexdens::strip_spaces($opt);
                 my $h = $Hexdens::OptHandlers{$opt};
                 $h = [$h] unless ref($h) eq 'ARRAY';
                 if ( exists  $Hexdens::HelpInteractive{$opt} ) {
@@ -1535,7 +1535,7 @@ sub Shell::run_shell {
                     $Text::Wrap::columns = $c - 20;    # works kinda
                                                        #	deb("columns $c");
                     print
-                       &Text::Wrap::wrap( '', '', $Hexdens::HelpInteractive{$opt} ) . "";
+                       Text::Wrap::wrap( '', '', $Hexdens::HelpInteractive{$opt} ) . "";
                     return undef;
                 }
             }
@@ -1574,7 +1574,7 @@ sub Shell::run_shell {
                 @batch_lines = <STDIN>;
             }
             elsif ( not -e $Hexdens::BatchFile ) {
-                &Hexdens::herror("Batch command file '$Hexdens::BatchFile' does not exist.");
+                Hexdens::herror("Batch command file '$Hexdens::BatchFile' does not exist.");
             }
             else {
                 if ( open my $bfh, '<', $Hexdens::BatchFile ) {
@@ -1582,7 +1582,7 @@ sub Shell::run_shell {
                     close($bfh);
                 }
                 else {
-                    &Hexdens::herror("Can't read batch command file '$Hexdens::BatchFile': $!");
+                    Hexdens::herror("Can't read batch command file '$Hexdens::BatchFile': $!");
                 }
             }
             $Hexdens::BatchFile = undef;
@@ -1611,7 +1611,7 @@ sub Shell::run_shell {
             $input = <STDIN>; # need the STDIN !
         }
         last unless defined $input;
-        $input = &Hexdens::strip_spaces($input);
+        $input = Hexdens::strip_spaces($input);
         my $tinp = $input;
         my $res;
         if ( $tinp =~ s/^\s*([\!\?])|((\w+)(\s+|$))// ) {
@@ -1625,7 +1625,7 @@ sub Shell::run_shell {
             else { $incom = $3; }
             foreach my $com (@coms) {
                 if ( $com =~ /^$incom/ ) {    # only need type first part of com
-                    $res   = &{ $ComActs{$com} }($tinp);
+                    $res   = $ComActs{$com}->($tinp);
                     $cflag = TRUE;
                     last;
                 }
@@ -3010,7 +3010,7 @@ EOSHH
 	else {
 	    $code = $CheckSubs{ $h->{CHK} };
 	}
-        $res  = &$code($val);
+        $res  = $code->($val);
         if ( not defined $res ) {
             herror(
                 $h->{VAR} . " must be " . $CheckNames{ $h->{CHK} } . "." );
@@ -3173,7 +3173,7 @@ EOSHH
                              # actually, font name, viewer name, etc could be handled
                              # through check val
                             if ( exists $h->{SETSUB} ) {    # handled specially
-                                &{ $h->{SETSUB} }( $opth->{$key} );
+                                $h->{SETSUB}->( $opth->{$key} );
                                 next;
                             }
                             my $oval = $opth->{$key};
@@ -3195,12 +3195,12 @@ EOSHH
                             eval $setst;
                         }
                         if ( exists $h->{POSTSUB} ) {
-                            &{ $h->{POSTSUB} }( $opth->{$key} );
+                            $h->{POSTSUB}->( $opth->{$key} );
                         }
                     }
                     else {    # showing: so return value
                         if ( exists $h->{SHOWSUB} ) {
-                            &{ $h->{SHOWSUB} };
+                            $h->{SHOWSUB}->();
                             next;
                         }
                         if ( exists $h->{VAL} or exists $h->{OPTVAL} )
@@ -3228,7 +3228,7 @@ EOSHH
                 else {
                     if ( $SettingOpts == TRUE ) {
                         if ( exists $h->{SETSUB} ) {
-                            &{ $h->{SETSUB} }( $opth->{$key} );
+                            $h->{SETSUB}->( $opth->{$key} );
                         }
                     }
                 }
@@ -4390,7 +4390,7 @@ sub do_example {
     if ( not -e $name ) {    # write the data file if it is not there
         verbose "Writing example data $name.";
         my $exdat = $example_data{$name};
-        &{ $exdat->{DATFUNC} }( $exdat->{RANGE}, $exdat->{FUNC}, $name );
+        $exdat->{DATFUNC}->( $exdat->{RANGE}, $exdat->{FUNC}, $name );
     }
     if ( $PSFormat eq 'ps' )
     {    # copy the psformat given on the command line that runs this example
@@ -4423,7 +4423,7 @@ sub make_square_data {
     for ( $y = $y1 ; $y <= $y2 ; $y += $yinc ) {
         $i = 0;
         for ( $x = $x1 ; $x <= $x2 ; $x += $xinc ) {
-            $v->[$i]->[$j] = &$func( $x, $y );
+            $v->[$i]->[$j] = $func->( $x, $y );
             $i++;
         }
         $j++;
@@ -4445,7 +4445,7 @@ sub make_triangular_data {
         $xs = 1 - $xs;                          # flip 0, 1
         $ii = 0;
         for ( $i = $i1 ; $i <= $i2 ; $i++ ) {
-            $v->[$ii]->[$jj] = &$func( $i * $s + $xs * $s / 2, $j * $ys );
+            $v->[$ii]->[$jj] = $func->( $i * $s + $xs * $s / 2, $j * $ys );
             $ii++;
         }
         $jj++;
@@ -4473,7 +4473,7 @@ sub make_hexagonal_data {
             $xs2 = 1 - $xs2;                    # flip 0, 1
             $x = $xpos - $xs * (.5);
             $v->[$ii]->[$jj] =
-              &$func( $i * $s * ( $xs + 1 ) + $xs * $s / 2, $j * $ys );
+              $func->( $i * $s * ( $xs + 1 ) + $xs * $s / 2, $j * $ys );
             $xpos += $s * ( $xs2 + 1 );
             $ii++;
         }

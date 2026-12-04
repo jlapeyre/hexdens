@@ -2989,7 +2989,7 @@ EOSHH
         'posfloat'    => \&is_posfloat,
         'posfloat1'   => \&is_posfloat1,
         'float'       => \&is_float,
-        'int'         => \&is_int,
+        'int'         => \&is_integer,
         'posint'      => \&is_posint,
         'nonnegint'   => \&is_nonnegint,
         'nonnegfloat' => \&is_nonnegfloat,
@@ -2997,14 +2997,16 @@ EOSHH
     );
 
     our %CheckNames = (
-        'posfloat' => 'a positive floating point (including integers) number',
+        'posfloat' => 'a positive floating point number (including integers)',
         'posfloat1' =>
           'a positive floating point number less than or equal to 1',
         'float'       => 'a floating point number',
-        'int'         => 'an integer number',
-        'posint'      => 'an positive integer number',
-        'nonnegint'   => 'a non-negative integer number',
-        'nonnegfloat' => 'a non-negative floating point number'
+        'int'         => 'an integer',
+        'posint'      => 'a positive integer',
+        'nonnegint'   => 'a non-negative integer',
+        'nonnegfloat' => 'a non-negative floating point number',
+        'nonnegfloat1' =>
+          'a non-negative floating point number less than or equal to 1'
     );
 
 # $h is entire option hash for a single option
@@ -3026,7 +3028,7 @@ EOSHH
         $res  = &$code($val);
         if ( not defined $res ) {
             herror(
-                $h->{VAR} . " must be a " . $CheckNames{ $h->{CHK} } . "." );
+                $h->{VAR} . " must be " . $CheckNames{ $h->{CHK} } . "." );
             return undef;
         }
         return $val;
@@ -8287,12 +8289,10 @@ ColorMapLo = 0.5
 hexdens> set bogus 3
 hexdens> exit
 EOOUT
-    like( $err, qr/ColorMapLo must be/,       'batch: invalid value is reported' );
+    like( $err, qr/^ColorMapLo must be a non-negative floating point number less than or equal to 1\.$/m,
+        'batch: invalid value is reported' );
     like( $err, qr/Unknown option: bogus/,    'batch: unknown option is reported' );
-    {
-        local $TODO = 'invalid value message has no type name and warns';
-        unlike( $err, qr/Use of uninitialized/, 'batch: no warnings' );
-    }
+    unlike( $err, qr/Use of uninitialized/, 'batch: no warnings' );
 
     # A plot made with batch commands is the same as the same plot made from the command line.
     run_hexdens( $dir, '-ps', '-ex', 3 );

@@ -13,3 +13,19 @@
 * XpdfExe, GvExe should be set to '' by default, in which case,
   which, etc. is used to find them. But they can be specified to
   override the automatic setting.
+
+* add ability to write tick labels with numbers multiplied by powers
+  of ten, so that the power of ten can be put into the label.
+  Also the ability to use scientific notation on the tick labels.
+
+* lots of code cleaning: e.g. use routines to check values (not 'xpdf' everywhere, etc.)
+
+* saving and restoring not complete.
+
+* number of labels on key should be selected, not the skip value.
+
+* completion with show, set, etc. needs improvement (remove useless completions, etc.)
+
+* optionally doing the /pd postscript routine in perl might make rendering to pdf faster.
+
+* send commands to xpdf, such as 'raise' upon plotting.

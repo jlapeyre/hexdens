@@ -53,41 +53,6 @@ my $HaveWhich = eval
 #  use this to avoid failure of the entire program if a function is missing
 #use autouse MODULENAME;
 
-# Tue Oct 20 17:45:24 CEST 2009
-#  Fixed pod interpreter complaints
-#  Added -square -tri -sidelength options.
-#  changed documentation
-#  changed a "die" to just an exit at line 641
-#  Fixed several other bugs. Eg, in is_power_2
-#  Fixed pdf output
-#  Added a bunch of things that would take too much work to list
-#  and is not worth the trouble
-# Nov 15 2009, version 0.15. More refined calculation of height for superscript.
-# 0.16 Feb 25 2010
-#  * set ColorMapLo default to 0.2.
-#  * add viewerscale feature
-# 0.17
-#  * added -nosameunits feature
-#  * fixed some small bugs
-#  * improved docs
-#  * added tab completion
-#  * fixed portrait to landscape and back bug
-#  * set some fonts
-#  * strip some trailing zeros in postscript
-#  * changed dot to x in sci notation
-#  * correctly detect if gv processs is killed
-# TODO
-# *  add ability to write tick labels with numbers multiplied by powers
-# of ten, so that the power of ten can be put into the label
-# * also ability to to sci notation on the tick labels.
-# * lots of code cleaning: eg uses routines to check values (not 'xpdf' everywhere, etc.)
-# * saving and restoring not complete
-# * number of labels on key should be selected, not the skip value
-# * completion with show, set, etc. needs improvment (remove useless completions
-#  etc.
-# * optionally doing the /pd postscript routine in perl might make rendering to pdf faster
-# * send commands to xpdf, such as 'raise' upon plotting
-
 =begin comment
 
    hexdens -- Programmers' notes.

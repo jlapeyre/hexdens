@@ -1572,7 +1572,6 @@ sub Shell::run_shell {
     my @coms = sort keys %ComActs;
     for ( ; ; ) {
         if ( defined $Hexdens::BatchFile ) {
-            deb "here is $Hexdens::BatchFile";
             if ( $Hexdens::BatchFile eq '-' ) {
                 @batch_lines = `cat`;
             }
@@ -8280,11 +8279,7 @@ set bogus 3
 exit
 EOB
     my ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'b1' );
-    {
-        local $TODO = 'leftover debugging output';
-        unlike( $out, qr/^here is/m, 'batch: no debugging output' );
-    }
-    $out =~ s/^here is.*\n//m;
+    unlike( $out, qr/^here is/m, 'batch: no debugging output' );
     is( $out, <<"EOOUT", 'batch: set and show' );
 hexdens v$Hexdens::VERSION  Type 'help'.
 hexdens> set -title "Hello"

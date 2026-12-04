@@ -3886,7 +3886,6 @@ sub process_data_file_line {
 	    }
 	    if ( @nums == 2 ) {
 		$type = 'two_col_data';
-                $DrawKey = FALSE;
                 $HaveTwoColData = TRUE;
 		last;
 	    }
@@ -3935,6 +3934,7 @@ sub process_data_file_line {
         $XBlo = $XBhi = $YBlo = $YBhi = undef;
         $Xlo  = $Xhi  = $Ylo  = $Yhi = undef;
         $DXlo = $DXhi = $DYlo = $DYhi = undef;
+        $HaveTwoColData = FALSE;
 
 	if ( $DetectDataFormat == TRUE) {
 	    $data_file_format = detect_data_file_format($file);
@@ -6356,8 +6356,10 @@ sub get_kdialog_openfilename {
     # These postscript commands are interspersed in the prolog.
     sub create_interspersed_postscript {
         $keycolorboxes_com = $drawkey_com = '';
-        $keycolorboxes_com = make_key_color_boxes() if $DrawKey == TRUE;
-        $drawkey_com = 'drawkey' if $DrawKey == TRUE;
+        # Two-column data has no values to show in a key.
+        my $draw_key = $DrawKey == TRUE && !$HaveTwoColData;
+        $keycolorboxes_com = make_key_color_boxes() if $draw_key;
+        $drawkey_com = 'drawkey' if $draw_key;
         $trihex_com = $alltrihex_com = '';
         if ( $TriHexDraw == 1 or $TriHexDraw == 2 ) {
             $trihex_com = 'pcx pcy trihex';
@@ -8186,7 +8188,6 @@ sub test_data_reading {
         my $file = "$dir/d" . $i++;
         spew( $file, $data );
         local $TODO = $todo;
-        local $Hexdens::DrawKey        = $Hexdens::DrawKey;
         local $Hexdens::HaveTwoColData = $Hexdens::HaveTwoColData;
         is( Hexdens::detect_data_file_format($file), $want, "detect_data_file_format: $want" );
     }
@@ -8356,6 +8357,16 @@ sub test_outfile_suffix {
     spew( "$d/b", "set nodisplay\nset ps\nset tri\nplot a.dat\nplot b.dat\nexit\n" );
     run_hexdens( $d, '-batch', 'b' );
     ok( -e "$d/a.dat.ps" && -e "$d/b.dat.ps", 'second plot in a session is named after its data file' );
+
+    # A key is drawn for three-column data even after plotting two-column data.
+    $d = "$dir/key";
+    mkdir $d;
+    spew( "$d/two.dat",   join( '', map { my $x = $_; map { "$x $_\n" } 0 .. 3 } 0 .. 3 ) );
+    spew( "$d/three.dat", join( '', map { my $x = $_; map { "$x $_ " . ( $x + $_ ) . "\n" } 0 .. 3 } 0 .. 3 ) );
+    spew( "$d/b", "set nodisplay\nset ps\nplot two.dat\nshow key\nplot three.dat\nexit\n" );
+    my ( $st, $out ) = run_hexdens( $d, '-batch', 'b' );
+    like( $out, qr/^DrawKey = TRUE$/m, 'plotting two-column data does not change the key setting' );
+    like( slurp("$d/three.dat.ps") // '', qr/^drawkey$/m, 'key drawn for three-column data after two-column data' );
 }
 
 # Plots go through ghostscript for eps and pdf. Skipped if gs is not installed.

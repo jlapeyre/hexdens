@@ -931,8 +931,11 @@ input filenames. This is intended for interactive use. But the B<plot>
 command also can set the input filename.
 
 B<-display> B<-nodisplay>
-Launch external viewer if possible (ghostview by default). The command to launch
-the viewer is given by the C<$GvExe> and C<$GvOpts> parameters.
+Show plots in an external viewer, chosen with B<-viewer> (xpdf by default). The
+viewer programs are found automatically, or given by the C<$XpdfExe> and C<$GvExe>
+parameters, with options C<$XpdfOpts> and C<$GvOpts>. With xpdf, plots are shown
+in one window (or a new window for each plot if B<holdview> is unset). With gv, a
+replotted file is reloaded and a new file is opened in a new gv.
 If unset, then suppress launching viewer, even in interactive mode.
 
 B<-plotwidth> I<PLOTWIDTH>  (default 12)

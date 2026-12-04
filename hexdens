@@ -1722,7 +1722,7 @@ our (
 
     #$TitleFontScale,
     $AxisFontScale, $NumberPolyFontScale, $ExponentScale,
-    $WriteBBox,    $WhiteBoxDraw, $PostScriptInterpreter, $BBoxCommand,
+    $WriteBBox,    $WhiteBoxDraw, $PostScriptInterpreter,
     $GridDataFile, $DetectDataFormat, $RunShell,     $UseReadline,     $InterpolateCmd,
     $LatexRun, $FontScale, $Subscale, $Supscale, $SSupscale,
     );
@@ -3529,18 +3529,15 @@ sub parameter_prolog {
 EOPAR
 }
 
-# names of output files
-our $Psfile;
-our $Pdffile;
-our $Epsfile;
-our $Ipefile;
-
-sub set_output_file_names {
-    my $infile = shift;
-    $Psfile  = "$infile.ps"; # todo. don't use interpolation
-    $Pdffile = "$infile.pdf";
-    $Epsfile = "$infile.eps";
-    $Ipefile = "$infile.ipe";
+# Return the names of the output files for base name $base.
+sub output_file_names {
+    my ($base) = @_;
+    return {
+        ps  => "$base.ps",
+        pdf => "$base.pdf",
+        eps => "$base.eps",
+        ipe => "$base.ipe",
+    };
 }
 
 # use this if the output format has changed to change the suffix.
@@ -3548,10 +3545,6 @@ sub change_ps_suffix {
     $Outfile =~ s/\.(eps|ps|pdf)$/\.$PSFormat/ if defined $Outfile;
 }
 
-
-# string to redirect stderr to stdout.
-# Apparently perl always invokes a bourne shell, so this works.
-our $Getstderr = ' 2>&1 1>/dev/null';
 
 # $Xlo,$Xhi,$Ylo,$Yhi are limits of data set, computed
 # on reading. $XBlo,$XBhi,$YBlo,$YBhi are the same with
@@ -6530,7 +6523,7 @@ seem to be useful. In converting the eps to pdf, the gs arguments -dDEVICEWIDTHP
 =cut
 
 sub write_output {
-    my ($header) = @_;
+    my ( $header, $files ) = @_;
     verbose "Writing $PSFormat output...";
     $header->{bbox} = '';
     if ( $WriteBBox == TRUE or $PSFormat eq 'eps' or $PSFormat eq 'pdf' ) {
@@ -6540,13 +6533,13 @@ sub write_output {
             herror("Can't create eps,pdf, and bounding box. No ghostscript");
         }
         verbose "PostScript Pass 1.";
-        print_ps_file( $Psfile . ".tmp", $header );
+        print_ps_file( $files->{ps} . ".tmp", $header );
 # Computing the bbox for eps files would be a PITA.
 # I assume a ghostscript interpreter is present and
 # ask it to compute the bbox.
-        $BBoxCommand = $PostScriptInterpreter .  $PostScriptInterpreterOptions .
-            " -q -dNOPAUSE -dBATCH -sDEVICE=bbox ";
-        my $bboxcom = "$BBoxCommand \"$Psfile.tmp\" $Getstderr";
+        # gs writes the bounding box to stderr; capture only that.
+        my $bboxcom = $PostScriptInterpreter . $PostScriptInterpreterOptions
+          . " -q -dNOPAUSE -dBATCH -sDEVICE=bbox \"$files->{ps}.tmp\" 2>&1 1>/dev/null";
         verbose $bboxcom;
         $header->{bbox} = `$bboxcom`;
         chomp($header->{bbox});
@@ -6578,7 +6571,7 @@ sub write_output {
                         "Plot too big, rescaling PlotWidth from $PlotWidth.");
                     $PlotWidth *= 0.9;
                     my $new_header = prepare_ps_file();
-                    write_output($new_header);
+                    write_output( $new_header, $files );
                     check_viewer();
                     return undef;
                 }
@@ -6615,7 +6608,7 @@ WHITEEOL
         verbose "PSFormat is $PSFormat.";
         if ( $PSFormat eq 'ps' ) {
             set_prolog_string($header);
-            $Outfile = $Psfile;
+            $Outfile = $files->{ps};
             print_ps_file( $Outfile, $header );
         }
         if ( $PSFormat eq 'eps' or $PSFormat eq 'pdf' ) {
@@ -6629,36 +6622,36 @@ WHITEEOL
             $header->{paper}     = '';
             set_prolog_string($header);
             if ( $PSFormat eq 'eps' ) {
-                $Outfile = $Epsfile;
+                $Outfile = $files->{eps};
                 print_ps_file( $Outfile, $header );
             }
             else {    # for pdf file
-                print_ps_file( "$Psfile.tmp", $header );
+                print_ps_file( "$files->{ps}.tmp", $header );
             }
         }
         if ( $PSFormat eq 'pdf' ) {
             verbose "PostScript Pass 3, writing pdf.";
             verbose "Plot translation for pdf: $header->{translate}.";
-            $Outfile = $Pdffile;
+            $Outfile = $files->{pdf};
             my $com =
 "$PostScriptInterpreter -q -dBATCH -dNOPAUSE -sFONTPATH='$FontPath' $PostScriptInterpreterOptions "
               . "-sOutputFile=\"$Outfile\" -sDEVICE=pdfwrite -dDEVICEWIDTHPOINTS=$xwidth "
-              . "-dDEVICEHEIGHTPOINTS=$ywidth \"$Psfile.tmp\"";
+              . "-dDEVICEHEIGHTPOINTS=$ywidth \"$files->{ps}.tmp\"";
             verbosesys $com;
             if ( $LatexRun == TRUE ) {
-                $com = "$PdfToIpe \"$Pdffile\" &> /dev/null";
+                $com = "$PdfToIpe \"$files->{pdf}\" &> /dev/null";
                 verbosesys $com;
-                $com = "$IpeToIpe -pdf \"$Ipefile\" &> /dev/null";
+                $com = "$IpeToIpe -pdf \"$files->{ipe}\" &> /dev/null";
                 verbosesys $com;
             }
         }
     } # end   if ( $WriteBBox == TRUE or $PSFormat eq  'eps' or $PSFormat eq  'pdf' )
     else {
-        $Outfile = $Psfile;
+        $Outfile = $files->{ps};
         verbose "Writing plain PostScript file $Outfile.";
         print_ps_file( $Outfile, $header );
     }
-    verbosesys "rm -f \"$Psfile" . ".tmp\"";
+    verbosesys "rm -f \"$files->{ps}" . ".tmp\"";
     signal_viewer($Outfile);
 
     # end of program
@@ -7948,9 +7941,9 @@ sub plot_or_replot {
     else {
         $outfilebase = $Infile;
     }
-    set_output_file_names($outfilebase);
+    my $files  = output_file_names($outfilebase);
     my $header = prepare_ps_file();
-    write_output($header);
+    write_output( $header, $files );
     check_viewer();
     return undef;
 }

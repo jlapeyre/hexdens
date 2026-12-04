@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.30';
+our $VERSION = '0.31';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -76,7 +76,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.30 --  create density plots on a triangular or square lattice in postscript
+B<hexdens> v0.31 --  create density plots on a triangular or square lattice in postscript
 or pdf format.
 
 =head1  SYNOPSIS
@@ -949,7 +949,10 @@ set both the x and y buffer fractions to the same value.
 
 B<-outfile> I<FILENAME>
 write the plot to file I<FILENAME> rather than the default, which is to append
-a filename suffix (.ps,.eps,.pdf) to the input filename.
+a filename suffix (.ps,.eps,.pdf) to the input filename. The suffix always matches
+the output format: a suffix .ps, .eps or .pdf on I<FILENAME> is replaced, and any
+other name gets the suffix appended. For example, with B<-pdf>, both C<foo> and
+C<foo.eps> are written to F<foo.pdf>.
 
 B<-infile> I<FILENAME>
 The final non-option arguments on the command line are also interpreted as
@@ -6622,7 +6625,7 @@ WHITEEOL
         verbose "PSFormat is $PSFormat.";
         if ( $PSFormat eq 'ps' ) {
             set_prolog_string();
-            $Outfile = $Psfile unless defined $Outfile;
+            $Outfile = $Psfile;
             print_ps_file($Outfile);
         }
         if ( $PSFormat eq 'eps' or $PSFormat eq 'pdf' ) {
@@ -6636,7 +6639,7 @@ WHITEEOL
             $PaperComments = '';
             set_prolog_string();
             if ( $PSFormat eq 'eps' ) {
-                $Outfile = $Epsfile unless defined $Outfile;
+                $Outfile = $Epsfile;
                 print_ps_file($Outfile);
             }
             else {    # for pdf file
@@ -6646,7 +6649,7 @@ WHITEEOL
         if ( $PSFormat eq 'pdf' ) {
             verbose "PostScript Pass 3, writing pdf.";
             verbose "Plot translation for pdf: $TranslatePlot.";
-            $Outfile = $Pdffile unless defined $Outfile;
+            $Outfile = $Pdffile;
             my $com =
 "$PostScriptInterpreter -q -dBATCH -dNOPAUSE -sFONTPATH='$FontPath' $PostScriptInterpreterOptions "
               . "-sOutputFile=\"$Outfile\" -sDEVICE=pdfwrite -dDEVICEWIDTHPOINTS=$xwidth "
@@ -6661,7 +6664,7 @@ WHITEEOL
         }
     } # end   if ( $WriteBBox == TRUE or $PSFormat eq  'eps' or $PSFormat eq  'pdf' )
     else {
-        $Outfile = $Psfile unless defined $Outfile;
+        $Outfile = $Psfile;
         verbose "Writing plain PostScript file $Outfile.";
         print_ps_file($Outfile);
     }
@@ -8342,13 +8345,39 @@ sub test_parameter_files {
     run_hexdens( $dir, '-ps', '-tri', '-outfile', 'pf', 'tr1.dat' );
     unlink("$dir/tr1.dat.p");
     run_hexdens( $dir, '-ps', '-tri', '-outfile', 'none', 'tr1.dat' );
-    my $cl = ps_md5("$dir/cl");
-    isnt( $cl, ps_md5("$dir/none"), 'cmlo changes the plot' );
-    is( ps_md5("$dir/pf"), $cl, 'infile.p sets parameters' );
+    my $cl = ps_md5("$dir/cl.ps");
+    isnt( $cl, ps_md5("$dir/none.ps"), 'cmlo changes the plot' );
+    is( ps_md5("$dir/pf.ps"), $cl, 'infile.p sets parameters' );
 
     spew( "$dir/b", "set cmlo 0.7\nsave\nset cmlo 0.1\nload\nshow cmlo\nexit\n" );
     ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'b' );
     like( $out, qr/^ColorMapLo = 0\.7$/m, 'save and load restore parameters' );
+}
+
+# The output file name always gets the suffix of the output format.
+sub test_outfile_suffix {
+    my $dir = tempdir( CLEANUP => 1 );
+    run_hexdens( $dir, '-ps', '-ex', 3 );    # writes tr1.dat
+    my @cases = (
+        [ "set outfile foo.pdf\n",          'foo.pdf', qr/^%PDF/ ],
+        [ "set outfile foo.pdf\nset eps\n", 'foo.eps', qr/^%!PS-Adobe-3.0 EPSF/ ],
+        [ "set eps\nset outfile foo.pdf\n", 'foo.eps', qr/^%!PS-Adobe-3.0 EPSF/ ],
+        [ "set ps\nset outfile foo\n",      'foo.ps',  qr/^%!PS-Adobe-2.0/ ],
+        [ "set outfile foo.out\n",          'foo.out.pdf', qr/^%PDF/ ],
+    );
+    my $i = 0;
+    foreach my $c (@cases) {
+        my ( $coms, $want, $content ) = @$c;
+        my $d = "$dir/" . $i++;
+        mkdir $d;
+        system("cp '$dir/tr1.dat' '$d/'");
+        spew( "$d/b", "set nodisplay\n${coms}plot tr1.dat\nexit\n" );
+        run_hexdens( $d, '-batch', 'b' );
+        my @files = sort grep { !/^(b|tr1\.dat|\..*)$/ } map { s{.*/}{}r } glob("$d/* $d/.*");
+        ( my $label = $coms ) =~ s/\n/; /g;
+        is_deeply( \@files, [$want], "$label writes $want" );
+        like( slurp("$d/$want") // '', $content, "$want has the right format" );
+    }
 }
 
 # Plots go through ghostscript for eps and pdf. Skipped if gs is not installed.
@@ -8393,6 +8422,7 @@ sub run {
     test_data_formats();
     test_batch();
     test_parameter_files();
+    test_outfile_suffix();
     test_ghostscript();
     test_example_snapshots();
     done_testing();

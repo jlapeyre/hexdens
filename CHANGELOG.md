@@ -4,6 +4,13 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.31 (2026-12-04)
+
+* The output file suffix always matches the output format. With `-outfile`
+  or `set outfile`, a `.ps`/`.eps`/`.pdf` suffix is replaced and any other
+  name gets one appended. Before, `set eps` then `set outfile foo.pdf` wrote EPS
+  into `foo.pdf`, and `set outfile foo` wrote `foo` with no suffix.
+
 ## 0.30 (2026-12-04)
 
 Bug fixes. Plots from the examples are unchanged.

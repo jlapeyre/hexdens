@@ -4,6 +4,17 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.34 (2026-12-04)
+
+Settings are no longer changed by plotting. Example plots are unchanged.
+
+* Shrinking an eps/pdf plot that is too big for the page no longer shrinks
+  the `plotwidth` setting for the rest of the session.
+* Reading grid data no longer sets `xsidelength` and `ysidelength` to 1 for
+  later plots. Computed tile sizes are kept out of the settings.
+* `xsidelength` and `ysidelength` default to `sidelength`. Before, with
+  `noautolength` on square data the tiles had zero width.
+
 ## 0.33 (2026-12-04)
 
 Viewer fixes. Example plots are unchanged.

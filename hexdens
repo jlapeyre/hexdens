@@ -1403,10 +1403,9 @@ sub Shell::command_completion_function {
 	    Hexdens::herror("No input file");
 	    return undef;
 	}
-	&Hexdens::read_data( Text::ParseWords::shellwords( $_[0] ) );
-	$_[0] =~ s/^\s*[\'\"]//;
-	$_[0] =~ s/[\'\"]\s*$//;
-	Hexdens::plot_or_replot( $_[0] );
+	my $ok = Hexdens::read_data( Text::ParseWords::shellwords( $_[0] ) );
+	return undef unless defined $ok;
+	Hexdens::plot_or_replot('');    # plot the data just read
 	return undef;
     },
     '!' => sub { my $s = `$_[0]`; chomp($s); $s },
@@ -7923,11 +7922,9 @@ sub plot_or_replot {
 }
 
 sub process_command_line_files {
-    foreach $Infile (@ARGV) {
-        verbose("Processing file $Infile.");
-        $HaveData = FALSE;
-        read_data($Infile);
-        plot_or_replot($Infile);
+    foreach my $file (@ARGV) {
+        verbose("Processing file $file.");
+        plot_or_replot($file);    # reads the data
     }
 }
 
@@ -8201,6 +8198,13 @@ sub test_command_line {
 
     ( $st, $out, $err ) = run_hexdens( $dir, '-ps', 'nosuchfile.dat' );
     like( $err, qr/does not exist/, 'missing data file is reported' );
+
+    run_hexdens( $dir, '-ps', '-ex', 3 );    # writes tr1.dat
+    ( $st, $out, $err ) = run_hexdens( $dir, '-v', '-ps', '-tri', 'tr1.dat' );
+    is( scalar( () = "$out$err" =~ /^Read \d+ data points/mg ), 1, 'data file is read once' );
+    spew( "$dir/b", "set ps\nset nodisplay\nset tri\nreplot tr1.dat\nexit\n" );
+    ( $st, $out, $err ) = run_hexdens( $dir, '-v', '-batch', 'b' );
+    is( scalar( () = "$out$err" =~ /^Read \d+ data points/mg ), 1, 'replot reads the data file once' );
 }
 
 sub test_data_formats {

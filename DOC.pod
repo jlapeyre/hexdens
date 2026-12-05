@@ -354,10 +354,15 @@ In the standard format, the input data file must have lines of the form
  x y val
 
 which causes a polygon with coloring representing val to be drawn at
-the point x,y.  Numbers can be separated by whitespace (spaces,tabs)
-or commas or anything not used to denote numbers (ie, digits . + - e
-E). Leading whitespace is ignored. Comment lines in the data file can
- start with the characters $ % ; ! # .  If the option B<-grided> (with
+the point x,y.  Numbers can be separated by whitespace (spaces, tabs),
+commas, or anything else that is not a letter or part of a number, so CSV
+files can be read. Leading whitespace is ignored. Comment lines in the data
+file can start with the characters % ; ! # . Lines with words in them are
+not data: those before the first data line (a header, such as C<x,y,value>)
+are skipped, and any later ones (such as a line with C<nan>) are skipped
+with a warning, leaving a hole in the plot. The data file name C<-> reads
+the data from standard input, as in C<some_program | hexdens -> ; the plot
+is then named F<stdin.pdf>.  If the option B<-grided> (with
 details described below) is set (or autodata detection is set) then
 the data file must consist of only the values, with the coordinates
 implied by the row and column of the number. In the grided format an n

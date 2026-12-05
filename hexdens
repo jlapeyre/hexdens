@@ -382,10 +382,15 @@ In the standard format, the input data file must have lines of the form
  x y val
 
 which causes a polygon with coloring representing val to be drawn at
-the point x,y.  Numbers can be separated by whitespace (spaces,tabs)
-or commas or anything not used to denote numbers (ie, digits . + - e
-E). Leading whitespace is ignored. Comment lines in the data file can
- start with the characters $ % ; ! # .  If the option B<-grided> (with
+the point x,y.  Numbers can be separated by whitespace (spaces, tabs),
+commas, or anything else that is not a letter or part of a number, so CSV
+files can be read. Leading whitespace is ignored. Comment lines in the data
+file can start with the characters % ; ! # . Lines with words in them are
+not data: those before the first data line (a header, such as C<x,y,value>)
+are skipped, and any later ones (such as a line with C<nan>) are skipped
+with a warning, leaving a hole in the plot. The data file name C<-> reads
+the data from standard input, as in C<some_program | hexdens -> ; the plot
+is then named F<stdin.pdf>.  If the option B<-grided> (with
 details described below) is set (or autodata detection is set) then
 the data file must consist of only the values, with the coordinates
 implied by the row and column of the number. In the grided format an n
@@ -3792,84 +3797,88 @@ sub data_file_info_print {
     }
 }
 
+my $NumberRe = qr/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/;
+
+# Return the numbers on a line of a data file: () for a comment or blank
+# line, and (undef) for a line that is not data (a header such as 'x,y,z',
+# or a line with words such as 'nan'). Numbers may be separated by
+# anything that is not a letter: spaces, tabs, commas, ...
 sub process_data_file_line {
     my ($line) = @_;
-    if ( $line =~ /^\s*[\#\;\%\!]/    # skip comments
-	 or $line =~ /^\s*$/ ) { # blank lines
-	return();
-    }
-    $line =~ s/^\s+//;
-    chomp($line);
-    my @nums = split( /[^\.eE\d\+\-]+/, $line );
-    return (undef)  if @nums == 0;
-    return (@nums);
+    return () if $line =~ /^\s*[\#\;\%\!]/ or $line =~ /^\s*$/;
+    my @nums = $line =~ /($NumberRe)/g;
+    ( my $rest = $line ) =~ s/$NumberRe//g;
+    return (undef) if !@nums or $rest =~ /[A-Za-z]/;
+    return @nums;
 }
 
 
-    # This does the actual reading
-    sub read_data_inner {
-        my ($file) = @_;    # data filename
-        my $i = 0;
-        my @nums;           # temp storage for line of numbers.
-        @Xs = @Ys = @V = ();
+    # Read the data lines of $file, calling $take->(@nums) for each. A line
+    # is data if $want->(@nums) is true. Lines that are not data before the
+    # first data line are a header and are skipped quietly; later ones are
+    # skipped with a warning.
+    sub read_data_lines {
+        my ( $file, $want, $take ) = @_;
         open my $INH, '<', $file or herror "Can't open '$file' for reading.";
-        while (<$INH>) {
-            @nums = process_data_file_line($_);
-            next unless @nums == 3;
-            $Xs[$i] = $nums[0];
-            $Ys[$i] = $nums[1];
-            $V[$i]  = $nums[2];
-            $i++;
+        my ( $seen_data, $skipped, $first_skipped ) = ( FALSE, 0 );
+        while ( my $line = <$INH> ) {
+            my @nums = process_data_file_line($line);
+            next unless @nums;    # comment or blank
+            if ( defined $nums[0] and $want->(@nums) ) {
+                $seen_data = TRUE;
+                $take->(@nums);
+            }
+            elsif ($seen_data) {
+                chomp($line);
+                $first_skipped //= "line $.: '$line'";
+                $skipped++;
+            }
+            else {
+                verbose("Skipping header line $..");
+            }
         }
         close($INH);
+        hwarn( "Skipped $skipped " . ( $skipped == 1 ? 'line that is' : 'lines that are' )
+              . " not data in '$file' (first: $first_skipped)." )
+          if $skipped;
+    }
+
+    sub read_data_inner {
+        my ($file) = @_;    # data filename
+        @Xs = @Ys = @V = ();
+        read_data_lines( $file, sub { @_ == 3 },
+            sub { push @Xs, $_[0]; push @Ys, $_[1]; push @V, $_[2] } );
         verbose( "Read " . scalar(@Xs) . " data points." );
         return 1;
     }
 
     sub read_data_inner_two_col {
         my ($file) = @_;    # data filename
-        my $i = 0;
-        my @nums;           # temp storage for line of numbers.
         @Xs = @Ys = @V = ();
-        open my $INH, '<', $file or herror "Can't open '$file' for reading.";
-        while (<$INH>) {
-            @nums = process_data_file_line($_);
-            next unless @nums == 2;
-            $Xs[$i] = $nums[0];
-            $Ys[$i] = $nums[1];
-            $V[$i]  = 1.0;
-            $i++;
-        }
-        close($INH);
+        read_data_lines( $file, sub { @_ == 2 },
+            sub { push @Xs, $_[0]; push @Ys, $_[1]; push @V, 1.0 } );
         verbose( "Read " . scalar(@Xs) . " data points." );
         return 1;
     }
 
-    # This does the actual reading
+    # Each line is a row of a grid of values.
     sub read_data_inner_grid {
         my ($file) = @_;    # data filename
-        my ( $j, $k ) = ( 0, 0 );
-        my @nums;           # temp storage for line of numbers.
+        my $j = 0;
         @Xs = @Ys = @V = ();
-
-        open my $INH, '<', $file or herror "Can't open '$file' for reading.";
-        while (<$INH>) {
-	    @nums = process_data_file_line($_);
-	    next unless @nums > 0;
-            for my $i ( 0 .. $#nums ) {
-                $Xs[$k] = $i;
-                $Ys[$k] = $j;
-                $V[$k]  = $nums[$i];
-                if ( not defined $V[$k] or $V[$k] eq '' ) {
-                    die "$k: not defined";
+        read_data_lines(
+            $file,
+            sub { 1 },
+            sub {
+                for my $i ( 0 .. $#_ ) {
+                    push @Xs, $i;
+                    push @Ys, $j;
+                    push @V,  $_[$i];
                 }
-                $k++;
+                $j++;
             }
-            $j++;
-        }
-        close($INH);
-        verbose(
-            sprintf( "Read %d,%d,%d.", scalar(@Xs), scalar(@Ys), scalar(@V) ) );
+        );
+        verbose( sprintf( "Read %d,%d,%d.", scalar(@Xs), scalar(@Ys), scalar(@V) ) );
     }
 
     sub detect_data_file_format  {
@@ -3880,7 +3889,7 @@ sub process_data_file_line {
         $HaveTwoColData = FALSE;
         while (<$fh>) {
 	    @nums = process_data_file_line($_);
-	    next unless @nums > 0;
+	    next unless @nums > 0 and defined $nums[0];    # comment, blank or header
 	    if ( @nums == 1 ) {
 		$type = 'single_col_data';
 		last;
@@ -3904,6 +3913,19 @@ sub process_data_file_line {
 	return $type;
     }
 
+    # Data file '-' is standard input. It is copied to a temporary file the
+    # first time, since the data is read more than once (and again by replot).
+    my $stdin_copy;
+    sub stdin_copy {
+        return $stdin_copy if defined $stdin_copy;
+        require File::Temp;
+        my $fh;
+        ( $fh, $stdin_copy ) = File::Temp::tempfile( UNLINK => 1 );
+        print $fh $_ while <STDIN>;
+        close($fh);
+        return $stdin_copy;
+    }
+
     # read data and find min max etc.
     sub read_data {
         my ($file) = @_;    # data filename
@@ -3918,11 +3940,12 @@ sub process_data_file_line {
         # is a bad data line.
         my $data_file_format = '';
         if ( not defined $file ) { herror("No input file"); return undef; }
+        $Infile = $file; # this is assbackwards, but needed for interactive mode
+        $file = stdin_copy() if $file eq '-';    # read standard input
         if ( not -e $file ) {
             herror("Input data file '$file' does not exist.");
             return undef;
         }
-        $Infile = $file; # this is assbackwards, but needed for interactive mode
         my $sum = 0;
         $max_v = undef;
         $min_v = undef;
@@ -6546,7 +6569,7 @@ sub make_prolog {
 ### A very long string follows
     $string = <<"TOPEOL";
 $header->{doctype}$header->{bbox}$header->{pagesize}$header->{translate}
-%%Title: (Density plot of $Infile)
+%%Title: (Density plot of @{[ $Infile eq '-' ? 'standard input' : $Infile ]})
 %%Creator: hexdens v$VERSION
 %%Orientation: Portrait
 %%Pages: 1$header->{paper}
@@ -7756,7 +7779,7 @@ sub plot_or_replot {
     if (defined $Outfile) {
         $outfilebase = strip_file_suffix($Outfile); }
     else {
-        $outfilebase = $Infile;
+        $outfilebase = $Infile eq '-' ? 'stdin' : $Infile;
     }
     my $files  = output_file_names($outfilebase);
     my $header = prepare_ps_file();
@@ -8011,6 +8034,9 @@ sub test_data_reading {
         [ ["% comment\n"],    [] ],
         [ ["   \n"],          [] ],
         [ ["  1 2 3\n"],      [ 1, 2, 3 ] ],
+        [ ["1|2|3\n"],        [ 1, 2, 3 ] ],
+        [ ["x,y,z\n"],        [undef] ],
+        [ ["2 0 nan\n"],      [undef] ],
     );
     my $dir = tempdir( CLEANUP => 1 );
     my @cases = (
@@ -8080,6 +8106,19 @@ sub test_data_formats {
     isnt( $three, 'missing', 'plot of three-column data written' );
     isnt( ps_md5("$dir/two.dat.ps"), 'missing', 'plot of two-column data written' );
     is( ps_md5("$dir/indented.dat.ps"), $three, 'indented data plots like unindented data' );
+
+    # A header line is skipped; later lines that are not data are reported.
+    spew( "$dir/header.dat", "x y value\n" . join( '', @three ) );
+    my ( $st, $out, $err ) = run_hexdens( $dir, '-ps', '-nokey', 'header.dat' );
+    is( ps_md5("$dir/header.dat.ps"), $three, 'a header line is skipped' );
+    is( $err, '', 'a header line is skipped quietly' );
+    spew( "$dir/bad.dat", join( '', @three[ 0 .. 2 ], "1 2 nan\n", @three[ 3 .. $#three ] ) );
+    ( $st, $out, $err ) = run_hexdens( $dir, '-ps', '-nokey', 'bad.dat' );
+    like( $err, qr/Skipped 1 line that is not data .*line 4: '1 2 nan'/, 'a bad line is reported' );
+
+    # Data from standard input; the plot is named stdin.ps.
+    system("cd '$dir' && '$^X' -x -w '$Script' -ps -nokey - <three.dat >/dev/null 2>&1");
+    is( ps_md5("$dir/stdin.ps"), $three, 'data from standard input' );
 }
 
 sub test_batch {

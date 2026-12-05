@@ -1123,7 +1123,8 @@ helper programs. On linux/unix, this is not necessary.
 But for other operating systems, hexdens only supports discovering helper programs
 with I<File::Which>.
 
-kdialog is used by command gset.
+The command B<gset> uses a file chooser: zenity, kdialog, or on macOS the
+system's own.
 
 =head1  SAVING AND RESTORING SETTINGS
 

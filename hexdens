@@ -1151,7 +1151,8 @@ helper programs. On linux/unix, this is not necessary.
 But for other operating systems, hexdens only supports discovering helper programs
 with I<File::Which>.
 
-kdialog is used by command gset.
+The command B<gset> uses a file chooser: zenity, kdialog, or on macOS the
+system's own.
 
 =head1  SAVING AND RESTORING SETTINGS
 
@@ -1445,8 +1446,10 @@ sub Shell::command_completion_function {
 		print "Can't gset that option\n";
 		return;
 	    }
-	    if ( ref($h) ne 'ARRAY' and exists $h->{GUI} and  $h->{GUI} eq 'inputfile' ) {
-		    $arg = Hexdens::get_kdialog_openfilename();
+	    $h = $h->[0] if ref($h) eq 'ARRAY';    # a handler becomes an array once used
+	    if ( exists $h->{GUI} and $h->{GUI} eq 'inputfile' ) {
+		    $arg = Hexdens::choose_file_dialog();
+		    return unless defined $arg;
 	    }
 	    else {
 		print "Can't gset that option\n";
@@ -2174,7 +2177,7 @@ $PdfToIpe = 'pdftoipe -literal ';
 $IpeToIpe = 'ipetoipe ';
 
 # Command to launch your web browser
-$Browser = 'firefox';
+$Browser = '';    # empty: the desktop's default browser (xdg-open, or open on macOS)
 
 # LaTeX engine used by pandoc for -pdfdoc=pandoc
 $PdfLatex = 'pdflatex';
@@ -3526,7 +3529,9 @@ sub show_html_page {
     if ( defined $res and $res =~ /Usage/ ) {
         verbosesys "pod2html --outfile=hexdens.html  $ScriptName ";
         unlink('pod2htmd.tmp');
-        verbosesys "$Browser hexdens.html 2> /dev/null &";
+        my $browser = ( $Browser and ourwhich($Browser) ) || ourwhich( launcher() );
+        if ($browser) { start_viewer( $browser, 'hexdens.html' ) }
+        else { hwarn("Wrote hexdens.html; no browser found to show it.") }
         iexit(0);
     }
     else {
@@ -5931,10 +5936,25 @@ EOCOLORS
     }  #end sub setup_rgb_codes {
 
 # bashism !!
-sub get_kdialog_openfilename {
-    my $file = `kdialog --getopenfilename . 2> /dev/null`;
-    chomp($file);
-    return $file;
+# Ask for a file name with a file chooser dialog: zenity, kdialog, or on
+# macOS AppleScript. Return undef if there is none or nothing was chosen.
+sub choose_file_dialog {
+    my @choosers = (
+        [ 'zenity',    '--file-selection' ],
+        [ 'kdialog',   '--getopenfilename', '.' ],
+        [ 'osascript', '-e', 'POSIX path of (choose file)' ],
+    );
+    foreach my $c (@choosers) {
+        my $prog = ourwhich( $c->[0] ) or next;
+        open( my $fh, '-|', $prog, @{$c}[ 1 .. $#$c ] ) or next;
+        my $file = <$fh>;
+        close($fh);
+        return undef unless defined $file;
+        chomp($file);
+        return $file eq '' ? undef : $file;
+    }
+    herror("No file chooser found (zenity or kdialog). Give the file name instead.");
+    return undef;
 }
 
 
@@ -8412,6 +8432,21 @@ EOF
     $calls = $view->( "set tri\nplot tr1.dat\nreplot\nset square\nplot sq1.dat\n", "$dir/bin" );
     is_deeply( $calls, [ 'xdg-open tr1.dat.pdf', 'xdg-open sq1.dat.pdf' ],
         'xdg-open: each file is opened once' );
+
+    # -html shows the documentation with xdg-open when no browser is set.
+    symlink( Hexdens::ourwhich('pod2html'), "$dir/bin/pod2html" ) if Hexdens::ourwhich('pod2html');
+    unlink $log;
+    { local $ENV{PATH} = "$dir/bin"; run_hexdens( $dir, '-html' ); }
+    select( undef, undef, undef, 0.5 );
+    is( slurp($log), "xdg-open hexdens.html\n", '-html: shown with xdg-open' );
+
+    # gset infile asks for the file with a file chooser.
+    spew( "$dir/bin/zenity", "#!/bin/sh\necho chosen.dat\n" );
+    chmod 0755, "$dir/bin/zenity";
+    spew( "$dir/b", "gset infile\nshow infile\nexit\n" );
+    my ( $st, $out );
+    { local $ENV{PATH} = "$dir/bin"; ( $st, $out ) = run_hexdens( $dir, '-batch', 'b' ); }
+    like( $out, qr/^Infile = 'chosen\.dat'$/m, 'gset: file chosen with zenity' );
 }
 
 # Plots go through ghostscript for eps and pdf. Skipped if gs is not installed.

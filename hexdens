@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.39';
+our $VERSION = '0.40';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -75,7 +75,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.39 --  create density plots on a triangular or square lattice
+B<hexdens> v0.40 --  create density plots on a triangular or square lattice
 as pdf, png, svg, eps or PostScript.
 
 =head1  SYNOPSIS

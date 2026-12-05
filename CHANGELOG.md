@@ -4,6 +4,16 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.45 (2026-12-05)
+
+* Tick labels for very large or very small coordinates are written in
+  scientific notation with one power of ten per axis (0, 0.5×10⁻⁶,
+  1×10⁻⁶, ...), instead of 5e-07 or 2000000.
+* The y label is moved left when wide tick labels would run into it.
+* A key value that is nearly zero is shown as 0.00, not as -8.52×10⁻⁴.
+* Remove unreachable code for manual ticks, and its four settings
+  (`$XTickStart` and so on), which had no effect.
+
 ## 0.44 (2026-12-05)
 
 * `-keylabels N` sets how many color bars in the key are labeled with their

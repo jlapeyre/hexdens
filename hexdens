@@ -722,6 +722,25 @@ use B<read> and then B<plot>.)
 
 =head2      Density to Color map:
 
+B<-colormap> I<NAME>
+set the color map: one of B<viridis>, B<cividis>, B<plasma>, B<rdbu>, B<hue>
+(default), B<gray>, B<saturation>, B<brightness> or B<satbright>. A name may be
+shortened (C<-colormap vir>).
+
+B<viridis>, B<cividis> and B<plasma> are perceptually uniform: equal steps in
+the data look like equal steps in color, and they can be read by people with
+color blindness and when printed in grayscale. B<cividis> is designed
+specifically for color vision deficiency. B<viridis> is a good choice for most
+plots. B<rdbu> is a diverging map, blue through white to red (color-blind
+safe), for data where zero, or the middle, matters, such as differences. With
+B<rdbu>, if the data has both signs the color range is made symmetric about
+zero, so that white is zero, and values are not raised to a power
+(B<-usepower> has no effect). These four come from matplotlib (rdbu is its
+RdBu_r, from ColorBrewer). B<-cmlo> and B<-cmhi> do not apply to them.
+
+The other maps are described below; B<-cmgray>, B<-cmhue> and so on are the
+same as B<-colormap gray>, B<-colormap hue>, ....
+
 B<-cmgray>
 Make a grayscale density plot. That is, the value of the data is represented by shades of gray.
 
@@ -772,7 +791,8 @@ then these cmlo and cmhi are interpreted instead as grayscale values. If B<-cmsa
 chosen, they are interpreted as saturation values, and likewise with B<-cmbrightness>.
 
 B<-cmlo>  I<HUE>
-(HUE is from 0 to 1 )(default 0) Lowest value of range of hue in mapping data to hue
+(HUE is from 0 to 1 )(default 0.2) Lowest value of range of hue in mapping data to hue.
+B<-cmlo> and B<-cmhi> do not apply to the color maps viridis, cividis, plasma and rdbu.
 
 B<-cmhi>  I<HUE>
 (HUE is from 0 to 1) (default 1) Upper limit of range of hue.
@@ -2357,6 +2377,7 @@ EOSHH
         'verbose!',      'mark=s', 'paramfile', 'holdview',
         'latexnumbers!', 'latexrun!',
         'dotfortimes!',
+        'colormap=s',
         'cmhue', 'aspectratio=f',
         'bbpad=i',       'subscale=f',   'supscale=f',     'ssupscale=f',
         'buf=f',         'saturation=f', 'brightness=f',   'hue=f',
@@ -2436,6 +2457,12 @@ EOSHH
         display  => { VAR => 'Display',      VAL => 1, VALTYPE => 'bool' },
         readline  => { VAR => 'UseReadline',  VAL => 1, VALTYPE => 'bool' },
         whitebox => { VAR => 'WhiteBoxDraw', VAL => 1, VALTYPE => 'bool' },
+        colormap => {
+            VAR     => 'ColorMap',
+            OPTVAL  => 1,
+            VALTYPE => 'string',
+            CHK     => [ [qw(hue gray saturation brightness satbright viridis cividis plasma rdbu)], 'color map' ],
+        },
         cmhue  => { VAR => 'ColorMap', VAL => '"hue"',  VALTYPE => 'scalar' },
         cmgray => { VAR => 'ColorMap', VAL => '"gray"', VALTYPE => 'scalar' },
         cmsaturation => [
@@ -3240,7 +3267,7 @@ EOSHH
 
     sub print_codes_columns {
         my ( $codes, $n ) = @_;
-        for ( my $i = 0 ; $i < @$codes ; $i++ ) {
+        for my $i ( 0 .. $#$codes ) {
             print $codes->[$i];
             if   ( $i % $n == $n - 1 ) { print "\n" unless $i == @$codes - 1; }
             else                       { print ", " unless $i == @$codes - 1; }
@@ -3346,7 +3373,7 @@ EOSHH
             my $j   = 0;
             my $pat = $h->{findcolors};
             my $st  = '';
-            for ( my $i = 0 ; $i < @RgbNames ; $i++ ) {
+            for my $i ( 0 .. $#RgbNames ) {
                 my $name = $RgbNames[$i];
                 if ( $name =~ /$pat/i ) {
                     $st .= $RgbNames[$i];
@@ -3689,10 +3716,72 @@ sub check_if_software_is_installed {
 
 # These return PostScript code or procedure names, chosen by settings.
 
+# Color maps given by tables of 33 colors, interpolated linearly. From
+# matplotlib: viridis, cividis and plasma are perceptually uniform and
+# readable with color blindness and in grayscale (cividis is designed for
+# color vision deficiency); rdbu (matplotlib's RdBu_r, from ColorBrewer) is
+# a diverging blue-white-red map for data with a meaningful middle.
+our %ColorTables = (
+    viridis => '440154 470d60 48186a 482374 472d7b 453781 424086 3e4989 3b528b 375b8d 33638d
+                2f6b8e 2c728e 297a8e 26828e 23898e 21918c 1f988b 1fa088 22a785 28ae80 32b67a
+                3fbc73 4ec36b 5ec962 70cf57 84d44b 98d83e addc30 c2df23 d8e219 ece51b fde725',
+    cividis => '00224e 00285b 002e6a 053371 1a386f 273e6e 32436d 3b496c 434e6c 4b546c 535a6d
+                5a5f6e 61656f 686a71 6f7073 767676 7d7c78 848279 8c8878 938e78 9b9476 a39a74
+                aba072 b4a76f bcae6c c4b468 cdbb63 d5c25e dec958 e7d150 f0d846 f9e03a fee838',
+    plasma  => '0d0887 220690 310597 3f049c 4c02a1 5901a5 6600a7 7201a8 7e03a8 8a09a5 9511a1
+                a01a9c aa2395 b32c8e bc3587 c43e7f cc4778 d35171 da5a6a e06363 e66c5c eb7655
+                f0804e f58b47 f89540 fba139 fdac33 feb82c fdc527 fcd225 f8df25 f4ed27 f0f921',
+    rdbu    => '053061 0e4179 175290 1f63a8 2a71b2 3480b9 3f8ec0 529dc8 6bacd1 84bcd9 9bc9e0
+                aed3e6 c2ddec d4e6f1 e0ecf3 ecf2f5 f7f6f6 f9eee7 fbe5d8 fddcc9 fbccb4 f8bb9e
+                f5aa89 ee9677 e48066 db6b55 d05548 c53e3d ba2832 ab162a 930e26 7c0722 67001f',
+);
+our @ColorMaps = ( qw(hue gray saturation brightness satbright), sort keys %ColorTables );
+
+sub is_table_colormap {
+    return exists $ColorTables{$ColorMap};
+}
+
+sub is_diverging_colormap {
+    return $ColorMap eq 'rdbu';
+}
+
+# PostScript for a table color map: the colors, and 'tablecolor', which sets
+# the color for a value 0 to 1 on the stack. Empty for other color maps.
+sub colormap_table_ps {
+    return '' unless is_table_colormap();
+    my @rgb = map { sprintf( '%.4f', hex($_) / 255 ) }
+      map { /(..)(..)(..)/ } split( ' ', $ColorTables{$ColorMap} );
+    my $n = @rgb / 3;
+    my $colors = '';
+    $colors .= "  @rgb[ $_ .. ( $_ + 11 < $#rgb ? $_ + 11 : $#rgb ) ]\n" for grep { $_ % 12 == 0 } 0 .. $#rgb;
+    return <<"EOPS";
+% color map $ColorMap: $n colors, as r g b
+/cmcolors [
+$colors] def
+/cmn $n def
+% value (0 to 1) -> set the color, interpolating between table colors
+/tablecolor {
+    dup 0 lt { pop 0 } if
+    dup 1 gt { pop 1 } if
+    cmn 1 sub mul                        % position in the table
+    dup floor cvi                        % position, index
+    dup cmn 2 sub gt { pop cmn 2 sub } if
+    dup 3 mul /cmk exch def              % offset of the lower color
+    sub /cmt exch def                    % fraction of the way to the next
+    0 1 2 {
+        cmk add dup cmcolors exch get 1 cmt sub mul
+        exch 3 add cmcolors exch get cmt mul add
+    } for
+    setrgbcolor
+} bind def
+EOPS
+}
+
 # Command that sets the fill color from a value on the stack.
 sub density_color_com {
     return " $Saturation $Brightness sethsbcolor"       if $ColorMap eq 'hue';
     return "setgray"                                    if $ColorMap eq 'gray';
+    return "tablecolor"                                 if is_table_colormap();
     return " $Hue exch $Brightness sethsbcolor "        if $ColorMap eq 'saturation';
     return " $Hue exch $Saturation exch sethsbcolor "   if $ColorMap eq 'brightness';
     return " $Hue exch dup sethsbcolor "                if $ColorMap eq 'satbright';
@@ -4131,11 +4220,12 @@ sub process_data_file_line {
         }
     }
 
-    # Whether values are raised to a power after linear norming.
+    # Whether values are raised to a power after linear norming. Not for a
+    # diverging color map, since that would move zero off the middle.
     sub uses_power_norming {
         die '$DataNorming must be set to "linear" or "power"'
           unless $DataNorming eq 'linear' or $DataNorming eq 'power';
-        return $DataNorming eq 'power' && $DataTransformPower != 1;
+        return $DataNorming eq 'power' && $DataTransformPower != 1 && !is_diverging_colormap();
     }
 
     sub do_norming {
@@ -4147,14 +4237,23 @@ sub process_data_file_line {
         return norm_linear();
     }
 
-    sub norm_linear {
+    # The range of values mapped to the color map. For a diverging color map
+    # it is symmetric about zero if the data spans zero, so zero is the middle.
+    sub color_range {
+        return ( $min_v, $max_v )
+          unless is_diverging_colormap() and $min_v < 0 and $max_v > 0;
+        my $m = -$min_v > $max_v ? -$min_v : $max_v;
+        return ( -$m, $m );
+    }
 
-        if ( $max_v == $min_v ) {
+    sub norm_linear {
+        my ( $lo, $hi ) = color_range();
+        if ( $hi == $lo ) {
             herror( "Zero range in data values!");
 	    return FALSE;
         }
         for my $i ( 0 .. $#Xs ) {
-            $b[$i] = ( $V[$i] - $min_v ) / ( $max_v - $min_v );
+            $b[$i] = ( $V[$i] - $lo ) / ( $hi - $lo );
             $nlin[$i] = $b[$i];
         }
 	return TRUE;
@@ -4162,7 +4261,8 @@ sub process_data_file_line {
 
     sub inv_norm_linear {
         my $x = shift;
-        return ( $max_v - $min_v ) * $x + $min_v;
+        my ( $lo, $hi ) = color_range();
+        return ( $hi - $lo ) * $x + $lo;
     }
 
     sub norm_power {
@@ -4382,9 +4482,11 @@ sub setup_example_plots {
             ARGS =>
 ' -title \'Test\it  several\bi \green  text\bf \black  features\rm  X\^ 2\- x\^ 2\- \xi \^ 2\- \langle X\rangle \^ \h-3 3\- \IndianRed2 \otimes \' -xlabel \'x\' -ylabel \'y\' '
         },
-
+        { FILE => 'tr1.dat', ARGS => q{-tri -colormap viridis -title 'Color map viridis'} },
+        { FILE => 'sq1.dat', ARGS => q{-colormap cividis -title 'Color map cividis'} },
+        { FILE => 'tr1.dat', ARGS => q{-tri -colormap rdbu -title 'Color map rdbu'} },
     );
-    for ( my $i = 0 ; $i < @example_plots ; $i++ ) {    # sequential filenames
+    for my $i ( 0 .. $#example_plots ) {    # sequential filenames
         my $j = $i + 1;
         $example_plots[$i]->{OUT} = "ex$j";
     }
@@ -4877,7 +4979,7 @@ sub make_key_color_boxes {
     my @kc = ( 0 .. $NumKeyBars );    # color
     for my $i ( 0 .. $NumKeyBars - 1 ) {
         $kc[$i] /= ( $NumKeyBars - 1 );
-        $kc[$i] = scale_transform( $kc[$i] ) if $UseColTrans;
+        $kc[$i] = scale_transform( $kc[$i] ) if $UseColTrans and !is_table_colormap();
         $kb[$i] /= $NumKeyBars - 1;
 
         $kb[$i] = inv_norm_power( $kb[$i] ) if uses_power_norming();
@@ -6587,6 +6689,7 @@ sub make_prolog {
     my $x_eq_0_in_window_coords = data_to_window_transform_x(0);
     my $y_eq_0_in_window_coords = data_to_window_transform_y(0);
     my $set_color    = density_color_com();
+    my $colormap_table = colormap_table_ps();
     my $polygon_path = polygon_path_proc();
     my $polygon_fill = polygon_fill_proc();
 
@@ -6732,7 +6835,7 @@ $font_declarations_com
 /st  3 sqrt def
 
 % choose one of setgray or sethsbcolor
-% Fill the polygon. Also stroke its outline in the same color, seamwidth
+$colormap_table% Fill the polygon. Also stroke its outline in the same color, seamwidth
 % wide, so that renderers that anti-alias leave no light seams between tiles.
 /polyfill {
     $set_color
@@ -7798,7 +7901,7 @@ sub plot_or_replot {
     if (not $HaveTwoColData) {
         return unless  do_norming();
     }
-    all_scale_transform() if $UseColTrans and !$HaveTwoColData;
+    all_scale_transform() if $UseColTrans and !$HaveTwoColData and !is_table_colormap();
     my $outfilebase;
     if (defined $Outfile) {
         $outfilebase = strip_file_suffix($Outfile); }
@@ -7882,6 +7985,9 @@ my %ExampleMD5 = (
     22 => 'e31b858cf7e8b7aa461cf7e0433dacb4',
     23 => '3ac5f932ef1b11d98928512231f032e9',
     24 => 'e13524ff10c03db0c770cfea7ecc1210',
+    25 => 'c31264679c1b303546db1ec519d00fd9',
+    26 => 'bcd6028ee7aa2c9bf636aa9c50f58ac4',
+    27 => '83ed3ea5c4d1a1bd1842a9022252ea0a',
 );
 
 #-------------------------------------------------------------------------------------
@@ -8488,6 +8594,15 @@ sub test_colormaps {
     is_deeply( $labels->('lin.ps'), [qw(-1.00 1.00 3.00)], 'key labels are evenly spaced with linear norming' );
     run_hexdens( $dir, '-ps', '-keylabelskip', 16, '-usepower', '-outfile', 'pow', 'd.dat' );
     is_deeply( $labels->('pow.ps'), [qw(-1.00 0.00 3.00)], 'key labels follow the power with power norming' );
+    run_hexdens( $dir, '-ps', '-keylabelskip', 16, '-colormap', 'rdbu', '-usepower', '-outfile', 'div', 'd.dat' );
+    is_deeply( $labels->('div.ps'), [qw(-3.00 0.00 3.00)], 'rdbu: range symmetric about zero, linear' );
+    my $ps = slurp("$dir/div.ps") // '';
+    like( $ps, qr/^\/cmn 33 def$/m, 'table color map written' );
+    unlike( slurp("$dir/lin.ps") // '', qr/tablecolor/, 'no table for the hue color map' );
+    run_hexdens( $dir, '-ps', '-colormap', 'vir', '-outfile', 'v', 'd.dat' );
+    like( slurp("$dir/v.ps") // '', qr/% color map viridis/, 'a color map name can be shortened' );
+    my ( $st, $out, $err ) = run_hexdens( $dir, '-ps', '-colormap', 'bogus', 'd.dat' );
+    like( $err, qr/Unknown color map 'bogus'/, 'unknown color map is reported' );
 }
 
 sub test_ghostscript {

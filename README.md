@@ -27,8 +27,10 @@ hexdens -demo            # show all the example plots
 hexdens -tri data.dat    # write data.dat.pdf from lines of 'x y val'
 hexdens -png data.csv    # write data.csv.png; a header line such as x,y,z is skipped
 some_program | hexdens -    # read the data from a pipe; writes stdin.pdf
-hexdens -colormap viridis -keylabel 'Density (cm\^ -3\- )' data.dat
-                         # color-blind-safe colors (also cividis, plasma, rdbu); label the key
+hexdens -colormap rdbu -keylabel 'Density (cm\^ -3\- )' data.dat
+                         # blue-white-red colors; label the key
+hexdens -listcolormaps   # the color maps (default viridis: color-blind safe)
+hexdens -viewer zathura data.dat   # write the plot and show it in zathura
 hexdens -pdfdoc          # write the documentation to hexdens.pdf
 hexdens -h               # list options
 ```

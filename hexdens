@@ -5065,10 +5065,13 @@ sub make_key_color_boxes {
     # keylabelright: the right end of the widest number, for the key label
     $s = "gsave\n/keylabelright keyxpos keywidth add def\n";
     my %labeled = map { $_ => 1 } key_labeled_bars();
+    # A value much smaller than the step between bars (such as the middle of
+    # data from -0.9996 to 1) is shown as 0, not as -8.5x10^-4.
+    my ($step) = sort { $a <=> $b } map { abs( $kb[$_] - $kb[ $_ - 1 ] ) } 1 .. $NumKeyBars - 1;
     for my $i ( 0 .. $NumKeyBars - 1 ) {
         $val = '';
 
-        $val = real_show( $kb[$i] ) if $labeled{$i};
+        $val = real_show( defined $step && abs( $kb[$i] ) < 0.05 * $step ? 0 : $kb[$i] ) if $labeled{$i};
 
         # To move text left side of key, we need to know its width.
         # For this, we need a routine like drawscinot that computes the
@@ -8784,6 +8787,9 @@ sub test_colormaps {
     is_deeply( $labels->('k5.ps'), [qw(-1.00 0.00 1.00 2.00 3.00)], 'keylabels: that many labels, evenly spaced, ends included' );
     run_hexdens( $dir, '-ps', '-keylabels', 0, '-outfile', 'k0', 'd.dat' );
     is_deeply( $labels->('k0.ps'), [], 'keylabels 0: no labels' );
+    spew( "$dir/mid.dat", join '', map { my $x = $_; map { "$x $_ " . ( -0.999 + 2 * ( $x + 5 * $_ ) / 24 ) . "\n" } 0 .. 4 } 0 .. 4 );
+    run_hexdens( $dir, '-ps', '-keylabels', 3, '-outfile', 'mid', 'mid.dat' );
+    is_deeply( $labels->('mid.ps'), [qw(-1.00 0.00 1.00)], 'a key value that is nearly zero is shown as 0' );
     spew( "$dir/kb", "set keylabelskip 16\nset keylabels 3\nshow keylabelskip\nexit\n" );
     my ( undef, $kout ) = run_hexdens( $dir, '-batch', 'kb' );
     like( $kout, qr/^KeyLabelSkip = undefined$/m, 'setting keylabels turns off keylabelskip' );

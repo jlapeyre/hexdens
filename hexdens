@@ -283,18 +283,20 @@ C<plot 'filename'>, but it will not re-read the data.
 
 =item B<save> I<configfile>
 
-Save the current plotting options to the file I<configfile> or
-'save.hexdens' if I<configfile> is omitted. This
-saves the options that are currently set. When starting a new hexdens
-session, the command B<load> will restore the saved parameter
-settings. There is no 'save'
-command for the plot itself, as it always written to a file.
+Save the current plot settings to the file I<configfile>, or to
+F<save.hexdens> if I<configfile> is omitted. This includes the settings that
+are only set in F<.hexdens> or with Perl (such as C<$Hexdens::KeySepGray>), the
+marks and the input and output file names. Settings for this computer, such as
+the viewer and ghostscript programs and their options, are not saved; they
+belong in F<.hexdens>. The command B<load> restores the settings, in this
+session or a later one. There is no 'save' command for the plot itself, as it
+is always written to a file.
 
 =item B<load> I<configfile>
 
-Load saved plotting options from the file I<configfile> or 'save.hexdens' if I<configfile> is omitted.
-If the default filename for saved parameters 'save.hexdens' is found when hexdens starts, then
-it will be loaded automatically.
+Load the settings saved with B<save> from the file I<configfile>, or from
+F<save.hexdens> if I<configfile> is omitted. They replace the current settings.
+F<save.hexdens> is not loaded automatically when hexdens starts.
 
 =item B<textdoc>
 
@@ -644,8 +646,8 @@ in this order. Use B<-v> to see the messages of the programs used.
 B<-paramfile>
 write parameter startup file template to the file .hexdens
 This template can be edited. If present, it will be read before
-processing command line arguments. Currently only works from command
-line; not in interactive mode. See also the  B<save> command, which
+processing command line arguments. It works only on the command
+line, not in interactive mode. See also the  B<save> command, which
 is a newer method to store preferred parameter values in a file.
 The option B<-paramfile> differs from B<save> in that the former
 writes a copy of the default parameters, whereas the latter writes the
@@ -1229,11 +1231,10 @@ example C<$Viewer = 'zathura';>); it is read before F<.hexdens>, which can
 override it.
 In summary, parameters are set in this order: 1) internal (default) parameters,
 2) parameters in F<~/.hexdens>, 3) parameters in F<.hexdens>, 4) parameters in
-F<infilename.p>, 5) parameters in F<save.hexdens> (saved with the B<save> command),
-6) parameters given on the command line, 7) parameters set interactively.
-In this list, settings with higher numbers override
-settings with lower numbers. In addition, the command B<load> can be used at anytime interactively
-to restore parameters settings that were saved with B<save> F<FILENAME>.
+F<infilename.p>, 5) parameters given on the command line, 6) parameters set
+interactively. In this list, settings with higher numbers override settings
+with lower numbers. In addition, the command B<load> can be used at any time
+interactively to restore the settings saved with B<save> F<FILENAME>.
 
 On exiting hexdens normally the interactive command history is automatically saved
 (by gnu readline). The history will be read the next time hexdens is started so that
@@ -2945,6 +2946,22 @@ EOSHH
     }
 
     # save most parameters to a file
+    # What 'save' writes besides the variables of the options: plot settings
+    # that only .hexdens or Perl can set (@ marks an array). Not saved:
+    # %NotSaved, option variables that only matter at startup, and
+    # @NotSavedSetup, settings for this machine (programs and their
+    # options, fonts derived from $Font), which belong in .hexdens.
+    our ( @SavedWithoutOption, %NotSaved, @NotSavedSetup );
+    BEGIN {
+        @SavedWithoutOption = qw(KeySepGray NumberPolyDig NumberPolyGray NumberPolySciLim
+          NumberPolySciScale NumberPolyZero TickInterval LBound HBound @MagicIntervals @Divisions
+          Pow2Eps ZeroAbs SScriptScale UseColTrans WriteBBox);
+        %NotSaved = ( BatchFile => 1, RunShell => 1 );
+        @NotSavedSetup = qw(Browser GvExe GvOpts XpdfExe XpdfOpts ViewerScaleOpt PdfLatex PdfToIpe
+          IpeToIpe PostScriptInterpreter PostScriptInterpreterOptions FontPath InterpolateCmd
+          PlainFontname BoldFontname ItalicFontname BoldItalicFontname);
+    }
+
     sub dump_parameters {
         my ($fname) = @_;
         $fname = 'save.hexdens' unless defined $fname and not $fname =~ /^\s*$/;
@@ -2959,6 +2976,7 @@ EOSHH
             foreach my $h (@$opt) {
                 if ( exists $h->{VAR} ) {
                     my $var = $h->{VAR};
+                    next if $NotSaved{$var};
                     if ( not defined $seen{$var} ) {
                         my $val;
                         if ( exists $h->{VARTYPE} ) {
@@ -2973,6 +2991,14 @@ EOSHH
                     }
                 }
             }
+        }
+        # plot settings that no option sets (they are set in .hexdens or with Perl)
+        foreach my $entry (@SavedWithoutOption) {
+            ( my $var = $entry ) =~ s/^\@//;
+            my $array = $var ne $entry;
+            next if $seen{$var}++;
+            push @vals,  $array ? eval "\\\@$var" : eval "\$$var";
+            push @names, '*' . $var;
         }
         open my $OHAND, '>', $fname or die "Can't save hexdens state";
         print $OHAND "# hexdens saved state\n";
@@ -8604,6 +8630,82 @@ sub test_parameter_files {
     spew( "$dir/b", "set cmlo 0.7\nsave\nset cmlo 0.1\nload\nshow cmlo\nexit\n" );
     ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'b' );
     like( $out, qr/^ColorMapLo = 0\.7$/m, 'save and load restore parameters' );
+    test_save_everything($dir);
+}
+
+# save and load cover every setting: session 1 changes many settings and
+# saves; session 2 changes them differently and loads; both must then show
+# the same settings and the same values of settings that 'set' can't reach.
+sub test_save_everything {
+    my ($dir) = @_;
+    my $one = <<'EOS';
+set title 'One'
+set colormap plasma
+set keylabels 5
+set keylabel 'Speed'
+set font palatino
+set tri
+set eps
+set mark '1 2'
+set xlabel 'X'
+set cmlo 0.3
+set dpi 99
+unset key
+$Hexdens::KeySepGray = 0.3
+$Hexdens::NumberPolyDig = 4
+$Hexdens::TickInterval = 0.5
+@Hexdens::MagicIntervals = (1, 2)
+$Hexdens::UseColTrans = 0
+EOS
+    my $two = <<'EOS';
+set title 'Two'
+set colormap rdbu
+set keylabelskip 2
+set keylabel 'Other'
+set font helvetica
+set square
+set png
+set mark clear
+set mark '5 6'
+set xlabel 'Y'
+set cmlo 0.1
+set dpi 33
+set key
+$Hexdens::KeySepGray = 0.7
+$Hexdens::NumberPolyDig = 2
+$Hexdens::TickInterval = 'auto'
+@Hexdens::MagicIntervals = (5)
+$Hexdens::UseColTrans = 1
+EOS
+    my $probe = "show\n"
+      . 'print "extras: $Hexdens::KeySepGray $Hexdens::NumberPolyDig $Hexdens::TickInterval '
+      . '@Hexdens::MagicIntervals $Hexdens::UseColTrans $Hexdens::PlainFontname\n"' . "\n";
+    unlink "$dir/s1";
+    spew( "$dir/b1", "${one}save s1\n${probe}exit\n" );
+    spew( "$dir/b2", "${two}load s1\n${probe}exit\n" );
+    my ( undef, $out1 ) = run_hexdens( $dir, '-batch', 'b1' );
+    my ( undef, $out2 ) = run_hexdens( $dir, '-batch', 'b2' );
+    like( $out2, qr/^hexdens> load s1\nhexdens> /m, 'load prints nothing' );
+    my $settings = sub {    # the output of the probe, without the echoed input
+        my ($o) = @_;
+        $o =~ s/^.*?hexdens> show\n//s;
+        $o =~ s/^hexdens> .*\n//mg;
+        return $o;
+    };
+    my ( $s1, $s2 ) = map { $settings->($_) } $out1, $out2;
+    like( $s1, qr/^extras: 0\.3 4 0\.5 1 2 0 Palatino/m, 'save test: session 1 has its settings' );
+    my @diff = grep { my $l = $_; !grep { $_ eq $l } split /\n/, $s1 } split /\n/, $s2;
+    is_deeply( \@diff, [], 'load restores every setting saved, including ones only Perl can set' );
+
+    # every setting in the parameter template is saved, or on a not-saved list
+    my %saved;
+    for my $h ( map { ref eq 'ARRAY' ? @$_ : $_ } values %Hexdens::OptHandlers ) {
+        $saved{ $h->{VAR} } = 1 if exists $h->{VAR};
+    }
+    $saved{ s/^\@//r } = 1 for @Hexdens::SavedWithoutOption;
+    $saved{$_} = 1 for @Hexdens::NotSavedSetup, keys %Hexdens::NotSaved;
+    my @missing = grep { !$saved{$_} } $Hexdens::ParameterList =~ /^\s*[\$\@%](\w+)\s*=/mg;
+    is_deeply( \@missing, [], 'every setting in the parameter template is saved or listed as not saved' );
 }
 
 # The output file name always gets the suffix of the output format.

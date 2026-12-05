@@ -4,8 +4,6 @@
 
 * saving and restoring not complete.
 
-* number of labels on key should be selected, not the skip value.
-
 * completion with show, set, etc. needs improvement (remove useless completions, etc.)
 
 * optionally doing the /pd postscript routine in perl might make rendering to pdf faster.

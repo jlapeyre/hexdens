@@ -870,9 +870,13 @@ corresponding to colors on the plot. Default is set.
 B<-keynbars>  I<NUM>
 (default 33) the number of bars (that is the number of different colors) to draw in the color key.
 
+B<-keylabels> I<N>
+(default 9) The number of color bars in the key that are labeled with their
+values, evenly spaced from the bottom bar to the top one. 0 means no labels.
+
 B<-keylabelskip>  I<NUM>
-(default 4) Print a numerical label on a color bar in the key for
-only every NUMth bar. By default there are then 9 numerical labels on the color bars.
+label every NUMth color bar in the key instead, starting with the bottom one
+(1 labels every bar). Setting B<keylabels> turns this off.
 
 B<-keywidth> I<NUM>
 (default 0.03) Width of key as a fraction of the framewidth.

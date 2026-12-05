@@ -4,6 +4,14 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.48 (2026-12-05)
+
+Documentation only.
+
+* The example plots in `example_images/` are regenerated with the current
+  version (they were from 2018), and include examples 25-28.
+* The README shows images made by the current version, and is updated.
+
 ## 0.47 (2026-12-05)
 
 Saving and restoring.

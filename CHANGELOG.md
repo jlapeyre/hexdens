@@ -4,6 +4,27 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.40 (2026-12-04)
+
+Modern viewers, png and svg output, and friendlier input.
+
+* Plots are shown with any viewer: `viewer` can be any program, and the default,
+  `auto`, uses the first installed of xpdf, evince, okular, zathura, atril,
+  qpdfview, xdg-open (open on macOS) and gv. Before, only xpdf and gv worked,
+  and without them no plot was shown.
+* `-png` (resolution set by `-dpi`, default 150) and `-svg` output.
+* No more light seams between tiles in pdf viewers such as evince and okular,
+  and in svg.
+* Data files: a header line such as `x,y,z` is skipped (it was rejected as
+  "single column data"); lines that are not data, such as ones with `nan`, are
+  skipped with a warning (they were dropped silently); `-` reads the data from
+  standard input, for use in a pipe.
+* `-html` uses the desktop's browser (it always ran firefox); `gset`'s file
+  chooser uses zenity, kdialog or macOS's; `-man` falls back to plain text
+  where `man -l` is missing (macOS).
+* `gset` failed for an option that had already been used.
+* Remove unused PostScript procedures from the plot files.
+
 ## 0.39 (2026-12-04)
 
 * `-pdfdoc` works again: it writes `hexdens.pdf` with pandoc and LaTeX, groff,

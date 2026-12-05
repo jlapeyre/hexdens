@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.39';
+our $VERSION = '0.40';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -75,8 +75,8 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.39 --  create density plots on a triangular or square lattice in postscript
-or pdf format.
+B<hexdens> v0.40 --  create density plots on a triangular or square lattice
+as pdf, png, svg, eps or PostScript.
 
 =head1  SYNOPSIS
 
@@ -205,7 +205,7 @@ Print documentation to  hexdens.html and try to open it in a browser (firefox by
 write (or rewrites) the output plot file. If FILENAME is given as an argument (in single quotes) then
 the data is read (or reread) from the file. If there is no argument, then the most recently read
 data is used. If you have set the option B<-dis> then hexdens will try to display the plot
-immediately in a viewer (which can be configured to be xpdf or ghostview.)
+immediately in a viewer (see B<-viewer>).
 
 =item B<replot>
 
@@ -334,8 +334,9 @@ Note that all variables begin with a dollar sign, as in the
 perl language.
 
 If possible a viewer is started to monitor
-the output file and update upon replotting. The default viewer is xpdf
-which is set in the configuration file F<.hexdens> (see below).
+the output file and update upon replotting. The viewer is chosen with
+B<-viewer>, or the parameter C<$Viewer> in the configuration file F<.hexdens>
+(see below).
 
 With the addition of recognizing a few commands, the
 interactive mode is executing your input as perl code. So
@@ -381,10 +382,15 @@ In the standard format, the input data file must have lines of the form
  x y val
 
 which causes a polygon with coloring representing val to be drawn at
-the point x,y.  Numbers can be separated by whitespace (spaces,tabs)
-or commas or anything not used to denote numbers (ie, digits . + - e
-E). Leading whitespace is ignored. Comment lines in the data file can
- start with the characters $ % ; ! # .  If the option B<-grided> (with
+the point x,y.  Numbers can be separated by whitespace (spaces, tabs),
+commas, or anything else that is not a letter or part of a number, so CSV
+files can be read. Leading whitespace is ignored. Comment lines in the data
+file can start with the characters % ; ! # . Lines with words in them are
+not data: those before the first data line (a header, such as C<x,y,value>)
+are skipped, and any later ones (such as a line with C<nan>) are skipped
+with a warning, leaving a hole in the plot. The data file name C<-> reads
+the data from standard input, as in C<some_program | hexdens -> ; the plot
+is then named F<stdin.pdf>.  If the option B<-grided> (with
 details described below) is set (or autodata detection is set) then
 the data file must consist of only the values, with the coordinates
 implied by the row and column of the number. In the grided format an n
@@ -429,9 +435,10 @@ not work on MS and Apple platforms without some work.
 
 =head2 Output file format
 
-The output file can be one of F<infilename.ps>,
-F<infilename.eps>, or F<infilename.pdf>.  You need to have
-ghostscript installed in order to write eps or pdf.  (All
+The output file can be one of F<infilename.pdf> (the default),
+F<infilename.png>, F<infilename.svg>, F<infilename.eps> or F<infilename.ps>.
+You need to have ghostscript installed in order to write pdf, png, svg or eps,
+and pdftocairo (in poppler-utils) or pdf2svg to write svg.  (All
 Linux and most Unix installations should have
 ghostscript. It is available for MS platforms. If you can
 view a PostScript document under Linux/Unix/MS Windows you
@@ -983,11 +990,12 @@ input filenames. This is intended for interactive use. But the B<plot>
 command also can set the input filename.
 
 B<-display> B<-nodisplay>
-Show plots in an external viewer, chosen with B<-viewer> (xpdf by default). The
-viewer programs are found automatically, or given by the C<$XpdfExe> and C<$GvExe>
-parameters, with options C<$XpdfOpts> and C<$GvOpts>. With xpdf, plots are shown
-in one window (or a new window for each plot if B<holdview> is unset). With gv, a
-replotted file is reloaded and a new file is opened in a new gv.
+Show plots in an external viewer, chosen with B<-viewer>. With xpdf, plots are
+shown in one window (or a new window for each plot if B<holdview> is unset).
+Other viewers are started once for each plot file and show the plot again
+when it is rewritten; with B<holdview>, the previous viewer is closed when
+another file is shown. xpdf and gv can also be given by the C<$XpdfExe> and
+C<$GvExe> parameters, with options C<$XpdfOpts> and C<$GvOpts>.
 If unset, then suppress launching viewer, even in interactive mode.
 
 B<-plotwidth> I<PLOTWIDTH>  (default 12)
@@ -996,17 +1004,17 @@ is too big for the page and eps or pdf are requested, then the plot is automatic
 to fit on the page.
 
 B<-viewer> I<VIEWERNAME>
-(default C<xpdf>) Name of the viewer program used to view plots interactively.
-This may be one of C<xpdf> and C<gv>. In interactive mode, C<set viewer TAB TAB>
-may show a choice of viewers.
+(default C<auto>) The viewer program used to show plots: a program name, such
+as C<evince>, C<okular>, C<zathura>, C<xpdf>, C<gv>, C<xdg-open> or (on macOS)
+C<open>, or a path to a program. With C<auto>, the first of these that is
+installed is used: xpdf, evince, okular, zathura, atril, qpdfview, xdg-open
+(or open on macOS), gv. png and svg plots are shown with xdg-open or open
+when they are installed, since pdf viewers can't show them.
 
 B<-viewerscale> I<SCALE>
 If using gv as a viewer, scale (that is, magnify) the viewing area by
 this amount. If you use a different viewer, change the variable $ViewerScaleOpt in the
 configuration file.
-
-Note that if you change the file type in interactive mode with the following three commands, you
-must enter B<viewer> to launch a new viewer for the new output plot.
 
 B<-ps>
 Set the output file format to ps, PostScript.
@@ -1018,6 +1026,18 @@ Set the output file format to eps, Encapsulated PostScript.
 B<-pdf>
 Set the output file format to pdf. (default)
 (must have ghostscript installed)
+
+B<-png>
+Set the output file format to png, an image, for slides and web pages. Its
+resolution is set by B<-dpi>. (must have ghostscript installed)
+
+B<-dpi> I<DPI>
+(default 150) The resolution of png output, in dots per inch.
+
+B<-svg>
+Set the output file format to svg, scalable vector graphics, for web pages
+and editing in drawing programs. (must have ghostscript, and pdftocairo or
+pdf2svg, installed)
 
 B<-latexrun>  B<-nolatexrun>
 (default unset) Process the text (eg in title and labels) as latex commands. This calls
@@ -1108,9 +1128,8 @@ Hexdens requires a standard perl installation to produce postscript output.
 
 ghostscript (C<gs>) must  be installed to produce eps and pdf output.
 
-ghostview (C<gv>) or C<xpdf> must be installed if you want
-hexdens to launch viewers at the appropriate time. C<xpdf> is
-the preferred option. Use of other viewers is not supported.
+To show plots, a viewer must be installed: any pdf viewer, such as evince,
+okular, zathura or xpdf, or xdg-open (on macOS, open). See B<-viewer>.
 
 While not necessary for interactive mode, a perl readline
 package must be installed in order for readline support
@@ -1132,7 +1151,8 @@ helper programs. On linux/unix, this is not necessary.
 But for other operating systems, hexdens only supports discovering helper programs
 with I<File::Which>.
 
-kdialog is used by command gset.
+The command B<gset> uses a file chooser: zenity, kdialog, or on macOS the
+system's own.
 
 =head1  SAVING AND RESTORING SETTINGS
 
@@ -1426,8 +1446,10 @@ sub Shell::command_completion_function {
 		print "Can't gset that option\n";
 		return;
 	    }
-	    if ( ref($h) ne 'ARRAY' and exists $h->{GUI} and  $h->{GUI} eq 'inputfile' ) {
-		    $arg = Hexdens::get_kdialog_openfilename();
+	    $h = $h->[0] if ref($h) eq 'ARRAY';    # a handler becomes an array once used
+	    if ( exists $h->{GUI} and $h->{GUI} eq 'inputfile' ) {
+		    $arg = Hexdens::choose_file_dialog();
+		    return unless defined $arg;
 	    }
 	    else {
 		print "Can't gset that option\n";
@@ -1702,7 +1724,7 @@ our (
     $RotateYLabel, $Title,        $TitleYOffset,  $TitleXOffset,
     $LBound,       $HBound,       $TickInterval,  $NumberOfSides,
     $AutoLength,   $LengthOfSide, $XLengthOfSide, $YLengthOfSide,
-    $SameUnits,    $Rotation,     $PSFormat,
+    $SameUnits,    $Rotation,     $PSFormat,     $PngDpi,
     $BoundingBoxPad, $TTickDraw,              $BTickDraw,       $LTickDraw, $RTickDraw,
     $FrameDraw,
     $PolyBorder,     $TriHexDraw,         $LatticeGray, $NumberPoly,
@@ -1752,8 +1774,8 @@ our (
     $SScriptScale
 );
 
-our ($HaveXpdf, $HaveGv, $HaveGs) = (FALSE,FALSE,FALSE);
-our ($ProbedXpdf, $ProbedGv, $ProbedGs);
+our $HaveGs = FALSE;
+our $ProbedGs;
 
 our ($ParameterList);
 
@@ -1891,7 +1913,7 @@ $Rotation = '0';
 #$YLengthOfSide =  $LengthOfSide;
 
 # Whether to make ps, eps or pdf file.
-# use  'ps', 'pdf', or 'eps'.
+# use 'ps', 'pdf', 'eps', 'png' or 'svg'.
 # This script alone will make ps files.
 # if you set this for pdf or ps, you must have
 # the ghostscript program installed. (See $WriteBBox
@@ -1899,6 +1921,9 @@ $Rotation = '0';
 $PSFormat = 'pdf';
 #$PSFormat = 'eps';
 #$PSFormat = 'ps';
+
+# Resolution of png output, in dots per inch.
+$PngDpi = 150;
 
 # pad the bounding box by this number of points
 $BoundingBoxPad = 5;
@@ -2114,8 +2139,9 @@ $PostScriptInterpreterOptions = ' -dSAFER -dNumRenderingThreads=2   ';
 # whether to launch a viewer after writing the plot
 $Display = FALSE;
 
-# which viewer to use. eg gv or xpdf
-$Viewer = 'xpdf';
+# Which viewer to use: 'auto' (the first one installed of xpdf, evince,
+# okular, zathura, atril, qpdfview, xdg-open or open, gv), or a program name.
+$Viewer = 'auto';
 
 # Use the same viewer for each plot, rather than a new viewer for each plot.
 $HoldView = TRUE;
@@ -2151,7 +2177,7 @@ $PdfToIpe = 'pdftoipe -literal ';
 $IpeToIpe = 'ipetoipe ';
 
 # Command to launch your web browser
-$Browser = 'firefox';
+$Browser = '';    # empty: the desktop's default browser (xdg-open, or open on macOS)
 
 # LaTeX engine used by pandoc for -pdfdoc=pandoc
 $PdfLatex = 'pdflatex';
@@ -2349,7 +2375,8 @@ EOSHH
         'ticks!',
         'axis!', 'usepower!', 'uselinear!',
         'numberpoly!', 'square', 'tri', 'circle', 'ps', 'eps',
-        'numberpolyfontscale=f', 'viewerscale=f', 'font=s', 'pdf'
+                'png', 'svg', 'dpi=i',
+'numberpolyfontscale=f', 'viewerscale=f', 'font=s', 'pdf'
         ,             'sidelength=s', 'xsidelength=s', 'ysidelength=s',
         'portrait!',  'landscape!',   'plotwidth=f',   'xlabel=s',
         'power=f',    'lattice!',     'latticegray=f', 'cmlo=f',
@@ -2518,6 +2545,19 @@ EOSHH
             VALTYPE => 'scalar',
             POSTSUB => \&change_ps_suffix
         },
+        png => {
+            VAR     => 'PSFormat',
+            VAL     => '"png"',
+            VALTYPE => 'scalar',
+            POSTSUB => \&change_ps_suffix
+        },
+        svg => {
+            VAR     => 'PSFormat',
+            VAL     => '"svg"',
+            VALTYPE => 'scalar',
+            POSTSUB => \&change_ps_suffix
+        },
+        dpi => { VAR => 'PngDpi', OPTVAL => 1, CHK => 'posint' },
         usepower =>
           { VAR => 'DataNorming', VAL => '"power"', VALTYPE => 'scalar' },
         explim => {
@@ -2671,8 +2711,6 @@ EOSHH
             VAR     => 'Viewer',
             OPTVAL  => 1,
             VALTYPE => 'string',
-            CHK => [ ['xpdf', 'gv'] , 'pdf viewer program'],
-#            SETSUB  => \&choose_viewer
         },
         holdview => { VAR => 'HoldView', VAL => 1, VALTYPE => 'bool' },
         mark => {
@@ -3356,12 +3394,8 @@ EOSHH
     }    # end  sub process_command_line_options {
     verbose "Module File::Which for locating helper programs found and loaded."
         if $HaveWhich;
-    $ProbedGv = ourwhich('gv');
     $ProbedGs = ourwhich('gs');
-    $ProbedXpdf = ourwhich('xpdf');
     $HaveGs = TRUE if defined $ProbedGs;
-    $HaveGv = TRUE if defined $ProbedGv;
-    $HaveXpdf = TRUE if defined $ProbedXpdf;
     if ($HaveGs) {
         verbose "Found gs: $ProbedGs.";
         if ($PostScriptInterpreter) {
@@ -3377,65 +3411,6 @@ EOSHH
             hwarn("No Ghostscript interpreter found. Setting output format from $PSFormat to ps");
             $PSFormat = 'ps';
         }
-    }
-    if ($HaveGv) {
-        verbose "Found gv: $ProbedGv.";
-        if ($GvExe) {
-            verbose "User set gv to `$GvExe'. Not using probed $ProbedGv.";
-        }
-        else {
-            $GvExe = $ProbedGv;
-            verbose "Using probed $ProbedGv.";
-        }
-    }
-    else {
-        if ($Viewer eq 'gv') {
-            hwarn("Can't use ghostview `gv'. None found.");
-            if ($HaveXpdf) {
-                hwarn("Using xpdf instead.");
-                $Viewer = 'xpdf';
-            }
-            else {
-                $Viewer = 'bad';
-            }
-        }
-    }
-    if ($HaveXpdf) {
-        verbose "Found xpdf: $ProbedXpdf.";
-        if ($XpdfExe) {
-            verbose "User set xpdf to `$XpdfExe'. Not using probed $ProbedXpdf.";
-        }
-        else {
-            $XpdfExe = $ProbedXpdf;
-            verbose "Using probed $ProbedXpdf.";
-        }
-    }
-    else {
-        if ($Viewer eq 'xpdf') {
-            hwarn("Can't use viewer xpdf. None found.");
-            if ($HaveGv) {
-                hwarn("Using ghostview `gv' instead.");
-                $Viewer = 'gv';
-                if ($PSFormat eq 'pdf') {
-                    hwarn("Can't view pdf with gv");
-                    if ($HaveGs) {
-                        hwarn("Writing eps instead.");
-                        $PSFormat = 'eps';
-                    }
-                    else {
-                        hwarn("No gs either. Writing ps instead.");
-                        $PSFormat = 'ps';
-                    }
-                }
-            }
-            else {
-                $Viewer = 'bad';
-            }
-        }
-    }
-    if ($Viewer eq 'bad') {
-        hwarn("Can't find any viewer. Using none.");
-        $Viewer = '';
     }
     verbose "Done initializing.";
 }    # end initialization block
@@ -3480,13 +3455,15 @@ sub output_file_names {
         ps  => "$base.ps",
         pdf => "$base.pdf",
         eps => "$base.eps",
+        png => "$base.png",
+        svg => "$base.svg",
         ipe => "$base.ipe",
     };
 }
 
 # use this if the output format has changed to change the suffix.
 sub change_ps_suffix {
-    $Outfile =~ s/\.(eps|ps|pdf)$/\.$PSFormat/ if defined $Outfile;
+    $Outfile =~ s/\.(eps|ps|pdf|png|svg)$/\.$PSFormat/ if defined $Outfile;
 }
 
 
@@ -3506,7 +3483,7 @@ sub strip_spaces {
 
 sub strip_file_suffix {
     my ($s) = @_;
-    $s =~ s/(\.pdf|\.eps|\.ps)$//;
+    $s =~ s/\.(?:pdf|eps|ps|png|svg)$//;
     $s;
 }
 
@@ -3537,7 +3514,11 @@ sub show_short_help {
 sub show_man_page {
     my $res = `pod2man --help 2>&1 `;
     if ( defined $res and $res =~ /Usage/ ) {
-        verbosesys "pod2man $ScriptName | man -l - ";
+        # man -l (read a page from a file) is not available everywhere, e.g. macOS;
+        # then show plain text with the pager.
+        my $pager = $ENV{PAGER} || 'less';
+        system("pod2man \"$ScriptName\" | man -l - 2>/dev/null") == 0
+          or system("pod2text \"$ScriptName\" | $pager");
         iexit(0);
     }
     else {
@@ -3552,7 +3533,9 @@ sub show_html_page {
     if ( defined $res and $res =~ /Usage/ ) {
         verbosesys "pod2html --outfile=hexdens.html  $ScriptName ";
         unlink('pod2htmd.tmp');
-        verbosesys "$Browser hexdens.html 2> /dev/null &";
+        my $browser = ( $Browser and ourwhich($Browser) ) || ourwhich( launcher() );
+        if ($browser) { start_viewer( $browser, 'hexdens.html' ) }
+        else { hwarn("Wrote hexdens.html; no browser found to show it.") }
         iexit(0);
     }
     else {
@@ -3823,84 +3806,88 @@ sub data_file_info_print {
     }
 }
 
+my $NumberRe = qr/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/;
+
+# Return the numbers on a line of a data file: () for a comment or blank
+# line, and (undef) for a line that is not data (a header such as 'x,y,z',
+# or a line with words such as 'nan'). Numbers may be separated by
+# anything that is not a letter: spaces, tabs, commas, ...
 sub process_data_file_line {
     my ($line) = @_;
-    if ( $line =~ /^\s*[\#\;\%\!]/    # skip comments
-	 or $line =~ /^\s*$/ ) { # blank lines
-	return();
-    }
-    $line =~ s/^\s+//;
-    chomp($line);
-    my @nums = split( /[^\.eE\d\+\-]+/, $line );
-    return (undef)  if @nums == 0;
-    return (@nums);
+    return () if $line =~ /^\s*[\#\;\%\!]/ or $line =~ /^\s*$/;
+    my @nums = $line =~ /($NumberRe)/g;
+    ( my $rest = $line ) =~ s/$NumberRe//g;
+    return (undef) if !@nums or $rest =~ /[A-Za-z]/;
+    return @nums;
 }
 
 
-    # This does the actual reading
-    sub read_data_inner {
-        my ($file) = @_;    # data filename
-        my $i = 0;
-        my @nums;           # temp storage for line of numbers.
-        @Xs = @Ys = @V = ();
+    # Read the data lines of $file, calling $take->(@nums) for each. A line
+    # is data if $want->(@nums) is true. Lines that are not data before the
+    # first data line are a header and are skipped quietly; later ones are
+    # skipped with a warning.
+    sub read_data_lines {
+        my ( $file, $want, $take ) = @_;
         open my $INH, '<', $file or herror "Can't open '$file' for reading.";
-        while (<$INH>) {
-            @nums = process_data_file_line($_);
-            next unless @nums == 3;
-            $Xs[$i] = $nums[0];
-            $Ys[$i] = $nums[1];
-            $V[$i]  = $nums[2];
-            $i++;
+        my ( $seen_data, $skipped, $first_skipped ) = ( FALSE, 0 );
+        while ( my $line = <$INH> ) {
+            my @nums = process_data_file_line($line);
+            next unless @nums;    # comment or blank
+            if ( defined $nums[0] and $want->(@nums) ) {
+                $seen_data = TRUE;
+                $take->(@nums);
+            }
+            elsif ($seen_data) {
+                chomp($line);
+                $first_skipped //= "line $.: '$line'";
+                $skipped++;
+            }
+            else {
+                verbose("Skipping header line $..");
+            }
         }
         close($INH);
+        hwarn( "Skipped $skipped " . ( $skipped == 1 ? 'line that is' : 'lines that are' )
+              . " not data in '$file' (first: $first_skipped)." )
+          if $skipped;
+    }
+
+    sub read_data_inner {
+        my ($file) = @_;    # data filename
+        @Xs = @Ys = @V = ();
+        read_data_lines( $file, sub { @_ == 3 },
+            sub { push @Xs, $_[0]; push @Ys, $_[1]; push @V, $_[2] } );
         verbose( "Read " . scalar(@Xs) . " data points." );
         return 1;
     }
 
     sub read_data_inner_two_col {
         my ($file) = @_;    # data filename
-        my $i = 0;
-        my @nums;           # temp storage for line of numbers.
         @Xs = @Ys = @V = ();
-        open my $INH, '<', $file or herror "Can't open '$file' for reading.";
-        while (<$INH>) {
-            @nums = process_data_file_line($_);
-            next unless @nums == 2;
-            $Xs[$i] = $nums[0];
-            $Ys[$i] = $nums[1];
-            $V[$i]  = 1.0;
-            $i++;
-        }
-        close($INH);
+        read_data_lines( $file, sub { @_ == 2 },
+            sub { push @Xs, $_[0]; push @Ys, $_[1]; push @V, 1.0 } );
         verbose( "Read " . scalar(@Xs) . " data points." );
         return 1;
     }
 
-    # This does the actual reading
+    # Each line is a row of a grid of values.
     sub read_data_inner_grid {
         my ($file) = @_;    # data filename
-        my ( $j, $k ) = ( 0, 0 );
-        my @nums;           # temp storage for line of numbers.
+        my $j = 0;
         @Xs = @Ys = @V = ();
-
-        open my $INH, '<', $file or herror "Can't open '$file' for reading.";
-        while (<$INH>) {
-	    @nums = process_data_file_line($_);
-	    next unless @nums > 0;
-            for my $i ( 0 .. $#nums ) {
-                $Xs[$k] = $i;
-                $Ys[$k] = $j;
-                $V[$k]  = $nums[$i];
-                if ( not defined $V[$k] or $V[$k] eq '' ) {
-                    die "$k: not defined";
+        read_data_lines(
+            $file,
+            sub { 1 },
+            sub {
+                for my $i ( 0 .. $#_ ) {
+                    push @Xs, $i;
+                    push @Ys, $j;
+                    push @V,  $_[$i];
                 }
-                $k++;
+                $j++;
             }
-            $j++;
-        }
-        close($INH);
-        verbose(
-            sprintf( "Read %d,%d,%d.", scalar(@Xs), scalar(@Ys), scalar(@V) ) );
+        );
+        verbose( sprintf( "Read %d,%d,%d.", scalar(@Xs), scalar(@Ys), scalar(@V) ) );
     }
 
     sub detect_data_file_format  {
@@ -3911,7 +3898,7 @@ sub process_data_file_line {
         $HaveTwoColData = FALSE;
         while (<$fh>) {
 	    @nums = process_data_file_line($_);
-	    next unless @nums > 0;
+	    next unless @nums > 0 and defined $nums[0];    # comment, blank or header
 	    if ( @nums == 1 ) {
 		$type = 'single_col_data';
 		last;
@@ -3935,6 +3922,19 @@ sub process_data_file_line {
 	return $type;
     }
 
+    # Data file '-' is standard input. It is copied to a temporary file the
+    # first time, since the data is read more than once (and again by replot).
+    my $stdin_copy;
+    sub stdin_copy {
+        return $stdin_copy if defined $stdin_copy;
+        require File::Temp;
+        my $fh;
+        ( $fh, $stdin_copy ) = File::Temp::tempfile( UNLINK => 1 );
+        print $fh $_ while <STDIN>;
+        close($fh);
+        return $stdin_copy;
+    }
+
     # read data and find min max etc.
     sub read_data {
         my ($file) = @_;    # data filename
@@ -3949,11 +3949,12 @@ sub process_data_file_line {
         # is a bad data line.
         my $data_file_format = '';
         if ( not defined $file ) { herror("No input file"); return undef; }
+        $Infile = $file; # this is assbackwards, but needed for interactive mode
+        $file = stdin_copy() if $file eq '-';    # read standard input
         if ( not -e $file ) {
             herror("Input data file '$file' does not exist.");
             return undef;
         }
-        $Infile = $file; # this is assbackwards, but needed for interactive mode
         my $sum = 0;
         $max_v = undef;
         $min_v = undef;
@@ -4409,19 +4410,9 @@ sub do_example {
         my $exdat = $example_data{$name};
         $exdat->{DATFUNC}->( $exdat->{RANGE}, $exdat->{FUNC}, $name );
     }
-    if ( $PSFormat eq 'ps' )
-    {    # copy the psformat given on the command line that runs this example
-        $args    .= ' -ps ';
-        $outbase .= ".ps";
-    }
-    if ( $PSFormat eq 'eps' ) {
-        $args    .= ' -eps ';
-        $outbase .= ".eps";
-    }
-    elsif ( $PSFormat eq 'pdf' ) {
-        $args    .= ' -pdf ';
-        $outbase .= ".pdf";
-    }
+    # copy the format given on the command line that runs this example
+    $args    .= " -$PSFormat -dpi $PngDpi ";
+    $outbase .= ".$PSFormat";
     # The child process only writes the plot; this process shows it.
     my $com = "$ScriptName -nodisplay $args -outfile $outbase $name";
     print "$com\n";
@@ -5340,14 +5331,6 @@ sub draw_marks {
         return $Font;
     }
 
-# obsolete. not used remove this soon
-    sub choose_viewer {
-        my ($v) = @_;
-        my $outv = check_string_args( $v, [ 'gv', 'xpdf' ], 'viewer program' );
-        return undef unless defined $outv;
-        $Viewer = $outv;
-    }
-
     sub setup_mixed_fonts {
         my $boxwidth = $XBhi - $XBlo;
 
@@ -5957,10 +5940,25 @@ EOCOLORS
     }  #end sub setup_rgb_codes {
 
 # bashism !!
-sub get_kdialog_openfilename {
-    my $file = `kdialog --getopenfilename . 2> /dev/null`;
-    chomp($file);
-    return $file;
+# Ask for a file name with a file chooser dialog: zenity, kdialog, or on
+# macOS AppleScript. Return undef if there is none or nothing was chosen.
+sub choose_file_dialog {
+    my @choosers = (
+        [ 'zenity',    '--file-selection' ],
+        [ 'kdialog',   '--getopenfilename', '.' ],
+        [ 'osascript', '-e', 'POSIX path of (choose file)' ],
+    );
+    foreach my $c (@choosers) {
+        my $prog = ourwhich( $c->[0] ) or next;
+        open( my $fh, '-|', $prog, @{$c}[ 1 .. $#$c ] ) or next;
+        my $file = <$fh>;
+        close($fh);
+        return undef unless defined $file;
+        chomp($file);
+        return $file eq '' ? undef : $file;
+    }
+    herror("No file chooser found (zenity or kdialog). Give the file name instead.");
+    return undef;
 }
 
 
@@ -6408,16 +6406,33 @@ seem to be useful. In converting the eps to pdf, the gs arguments -dDEVICEWIDTHP
 
 =cut
 
+# Convert pdf file $pdf to svg file $svg with pdftocairo or pdf2svg.
+sub pdf_to_svg {
+    my ( $pdf, $svg ) = @_;
+    if ( my $p = ourwhich('pdftocairo') ) {
+        return if system( $p, '-svg', $pdf, $svg ) == 0;
+    }
+    elsif ( my $q = ourwhich('pdf2svg') ) {
+        return if system( $q, $pdf, $svg ) == 0;
+    }
+    else {
+        herror("Can't write svg: install pdftocairo (poppler-utils) or pdf2svg.");
+        return;
+    }
+    herror("Converting $pdf to svg failed.");
+}
+
 sub write_output {
     my ( $header, $files ) = @_;
     my $outfile;    # the file written
     verbose "Writing $PSFormat output...";
     $header->{bbox} = '';
-    if ( $WriteBBox or $PSFormat eq 'eps' or $PSFormat eq 'pdf' ) {
+    if ( $WriteBBox or $PSFormat ne 'ps' ) {
         if ( not defined $PostScriptInterpreter
             or $PostScriptInterpreter eq '' )
         {
-            herror("Can't create eps,pdf, and bounding box. No ghostscript");
+            herror("Can't write $PSFormat or a bounding box: no ghostscript.");
+            return;
         }
         verbose "PostScript Pass 1.";
         print_ps_file( $files->{ps} . ".tmp", $header );
@@ -6498,7 +6513,7 @@ WHITEEOL
             $outfile = $files->{ps};
             print_ps_file( $outfile, $header );
         }
-        if ( $PSFormat eq 'eps' or $PSFormat eq 'pdf' ) {
+        if ( $PSFormat ne 'ps' ) {
             verbose "PostScript Pass 2, writing eps.";
             $header->{doctype} = "%!PS-Adobe-3.0 EPSF-3.0";
 
@@ -6510,19 +6525,27 @@ WHITEEOL
                 $outfile = $files->{eps};
                 print_ps_file( $outfile, $header );
             }
-            else {    # for pdf file
+            else {    # converted to pdf, png or svg below
                 print_ps_file( "$files->{ps}.tmp", $header );
             }
         }
-        if ( $PSFormat eq 'pdf' ) {
-            verbose "PostScript Pass 3, writing pdf.";
-            verbose "Plot translation for pdf: $header->{translate}.";
-            $outfile = $files->{pdf};
+        if ( $PSFormat eq 'pdf' or $PSFormat eq 'png' or $PSFormat eq 'svg' ) {
+            verbose "PostScript Pass 3, writing $PSFormat.";
+            $outfile = $files->{$PSFormat};
+            # svg is made from a pdf
+            my $gsout = $PSFormat eq 'svg' ? "$files->{ps}.tmp.pdf" : $outfile;
+            my $device = $PSFormat eq 'png'
+              ? "-sDEVICE=png16m -r$PngDpi -dTextAlphaBits=4 -dGraphicsAlphaBits=4"
+              : "-sDEVICE=pdfwrite";
             my $com =
 "$PostScriptInterpreter -q -dBATCH -dNOPAUSE -sFONTPATH='$FontPath' $PostScriptInterpreterOptions "
-              . "-sOutputFile=\"$outfile\" -sDEVICE=pdfwrite -dDEVICEWIDTHPOINTS=$xwidth "
+              . "-sOutputFile=\"$gsout\" $device -dDEVICEWIDTHPOINTS=$xwidth "
               . "-dDEVICEHEIGHTPOINTS=$ywidth \"$files->{ps}.tmp\"";
             verbosesys $com;
+            if ( $PSFormat eq 'svg' ) {
+                pdf_to_svg( $gsout, $outfile );
+                unlink($gsout);
+            }
             if ( $LatexRun ) {
                 $com = "$PdfToIpe \"$files->{pdf}\" &> /dev/null";
                 verbosesys $com;
@@ -6530,7 +6553,7 @@ WHITEEOL
                 verbosesys $com;
             }
         }
-    } # end   if ( $WriteBBox or $PSFormat eq  'eps' or $PSFormat eq  'pdf' )
+    } # end   if ( $WriteBBox or $PSFormat ne 'ps' )
     else {
         $outfile = $files->{ps};
         verbose "Writing plain PostScript file $outfile.";
@@ -6570,7 +6593,7 @@ sub make_prolog {
 ### A very long string follows
     $string = <<"TOPEOL";
 $header->{doctype}$header->{bbox}$header->{pagesize}$header->{translate}
-%%Title: (Density plot of $Infile)
+%%Title: (Density plot of @{[ $Infile eq '-' ? 'standard input' : $Infile ]})
 %%Creator: hexdens v$VERSION
 %%Orientation: Portrait
 %%Pages: 1$header->{paper}
@@ -6659,6 +6682,8 @@ $landscape_com
 % points (natural ps units), and framewidth is in physical (data)
 % units. We will rescale so that ps units are physical units
 /polyscale plotwidth framewidth div  def
+/seamwidth 0.3 polyscale div def    % 0.3 point, in plot units
+/seammatrix matrix def
 
 % looks like plotheight is not used
 /plotheight ybhi yblo  sub  xbhi xblo sub div
@@ -6707,21 +6732,15 @@ $font_declarations_com
 /st  3 sqrt def
 
 % choose one of setgray or sethsbcolor
+% Fill the polygon. Also stroke its outline in the same color, seamwidth
+% wide, so that renderers that anti-alias leave no light seams between tiles.
 /polyfill {
     $set_color
-    fill
+    gsave fill grestore
+    gsave seammatrix setmatrix seamwidth setlinewidth stroke grestore
 } bind def
 
 
-/Spolystfill {
-    gsave
-    currentpoint translate
-    $set_color
-    hexpoly ufill
-    0 setgray
-    hexpoly ustroke
-    grestore
-} bind  def
 
 /polystfill {
     gsave
@@ -6732,20 +6751,6 @@ $font_declarations_com
 } bind  def
 
 
-% This draws the polygon
-% not used apparantly
-/Spd {
-    /pcy exch def
-    /pcx exch def
-    gsave
-    newpath
-    pcx pcy moveto % move to center of poly
-    polysidelength polysidelength  scale
-    polyrotation rotate
-    polypaint
-    grestore
-    $trihex_com
-} def
 
 % This draws the polygon
 % This is the favored routine.
@@ -6755,6 +6760,7 @@ $font_declarations_com
     gsave
     newpath
     pcx pcy moveto % move to center of poly
+    seammatrix currentmatrix pop    % plot units, for the seam stroke
     xpolysidelength ypolysidelength  scale
     polyrotation rotate
     whichpoly  % add poly sides to path
@@ -6764,12 +6770,6 @@ $font_declarations_com
     $trihex_com
 } def
 
-/pdnsci {
-  /polycy exch def
-  /polycx exch def
-  polycx polycy pd
-  polycx polycy numberpolysci % pop 2
-} def
 
 /pdnfl {
   /polycy exch def
@@ -6812,30 +6812,7 @@ $font_declarations_com
  grestore
 }def
 
-/numberpolysci {
- gsave
- moveto
- exch
- dup
- stringwidth pop
- div 2 neg 0 rmoveto
- 0 setgray
- exch
- drawscinot
- grestore
-}def
 
-/Shexpoly {
-    ucache
-    -1 -$square_root_of_three 1 $square_root_of_three setbbox
-    0 0 moveto
-    .5 $square_root_of_three rmoveto
-    .5 -$square_root_of_three  rlineto
-    -.5 -$square_root_of_three  rlineto
-    -1  0  rlineto
-    -.5 $square_root_of_three rlineto
-    .5  $square_root_of_three rlineto
-} cvlit def
 
 
 /hexpoly {
@@ -7044,22 +7021,6 @@ $font_declarations_com
     grestore
 } def
 
-% draw some text centered and paraellel to x-axis
-/XCenterText {
-  /Text exch def
-  /Position exch def
-  /TextScale exch def
-  gsave
-  0 setgray
-  /$PlainFontname findfont .04 bw TextScale mul  scalefont setfont
-  newpath
-  xbhi xblo add  2 div
-  yblo Position bh add
-  moveto
-  Text stringwidth  pop neg 2 div 0 rmoveto
-  Text show
-  grestore
-} def
 
 # Draw a number in scientific notation.
 # Uses a multiplication symbol from the symbol font
@@ -7626,6 +7587,9 @@ sub make_viewer_opts {
 # Viewers. Only the main hexdens process shows plots; example plots are
 # written by child hexdens processes, which never start viewers.
 #
+# $Viewer is 'auto' (the first installed of @AutoViewers), 'xpdf', 'gv', or
+# the name or path of any other viewer program.
+#
 # xpdf: each plot is sent to an xpdf remote server named with $XpdfServerId
 #   ('%pid' in $XpdfOpts). xpdf opens a window for it, or reuses the
 #   server's window. If holdview is unset, each plot gets a new server,
@@ -7634,7 +7598,59 @@ sub make_viewer_opts {
 #   If that gv is still running on the same file, it is told to reload
 #   (SIGHUP). Otherwise a new gv is started; if holdview is set, the old
 #   one is closed.
+# Other viewers (evince, okular, zathura, ...) reload a file when it
+#   changes, so they are started once for each file and left alone when it
+#   is replotted. If holdview is set, the old one is closed when another
+#   file is shown. xdg-open (Linux) and open (macOS) hand the file to the
+#   desktop's viewer and exit, so they are run once for each file.
+#   png and svg plots are always shown with xdg-open or open if possible.
 our ( $XpdfServerId, $XpdfServerCount, $ViewerFile ) = ( undef, 0, undef );
+our @AutoViewers = ( qw(xpdf evince okular zathura atril qpdfview), launcher(), 'gv' );
+my %Opened;    # files handed to xdg-open or open
+my %ViewerWarned;
+
+# The desktop's program for opening a file, if any.
+sub launcher {
+    return $^O eq 'darwin' ? 'open' : 'xdg-open';
+}
+
+sub is_launcher {
+    my ($v) = @_;
+    return $v =~ m{(?:^|/)(?:xdg-open|open)$};
+}
+
+# Path of viewer $v, or undef if it is not installed.
+sub viewer_path {
+    my ($v) = @_;
+    return $XpdfExe || ourwhich('xpdf') if $v eq 'xpdf';
+    return $GvExe   || ourwhich('gv')   if $v eq 'gv';
+    return ( -x $v ? $v : undef ) if $v =~ m{/};
+    return ourwhich($v);
+}
+
+# The viewer to use for $file: (name, path), or () if there is none.
+sub choose_viewer {
+    my ($file) = @_;
+    my $want = ( defined $Viewer and $Viewer ne '' ) ? $Viewer : 'auto';
+    if ( $file =~ /\.(?:png|svg)$/ ) {
+        my $l    = launcher();
+        my $path = viewer_path($l);
+        return ( $l, $path ) if $path;
+    }
+    if ( $want ne 'auto' ) {
+        my $path = viewer_path($want);
+        return ( $want, $path ) if $path;
+        hwarn("Can't find the viewer '$want'. Using another one.")
+          unless $ViewerWarned{$want}++;
+    }
+    foreach my $v (@AutoViewers) {
+        my $path = viewer_path($v);
+        return ( $v, $path ) if $path;
+    }
+    hwarn( "No viewer found. Install one of @AutoViewers, or set viewer to one you have." )
+      unless $ViewerWarned{''}++;
+    return;
+}
 
 # Show plot file $file if display is on. If $new is true, start a new
 # viewer even if one is showing the file (command startviewer).
@@ -7645,45 +7661,65 @@ sub show_plot {
         herror("No output file to view.");
         return;
     }
-    if    ( $Viewer eq 'xpdf' ) { show_plot_xpdf( $file, $new ) }
-    elsif ( $Viewer eq 'gv' )   { show_plot_gv( $file, $new ) }
-    else { hwarn("No usable viewer (xpdf or gv) found. Not showing '$file'.") }
+    my ( $v, $path ) = choose_viewer($file);
+    return unless defined $v;
+    verbose "Showing '$file' with $v ($path).";
+    if    ( $v eq 'xpdf' )    { show_plot_xpdf( $path, $file, $new ) }
+    elsif ( $v eq 'gv' )      { show_plot_gv( $path, $file, $new ) }
+    elsif ( is_launcher($v) ) { show_plot_launcher( $path, $file, $new ) }
+    else                      { show_plot_other( $path, $file, $new ) }
 }
 
 sub show_plot_xpdf {
-    my ( $file, $new ) = @_;
+    my ( $xpdf, $file, $new ) = @_;
     if ( not defined $XpdfServerId or !$HoldView or $new ) {
         $XpdfServerId = $$ . ( $XpdfServerCount++ ? "-$XpdfServerCount" : '' );
     }
-    my $viewercmd = "$XpdfExe $XpdfOpts";
-    $viewercmd =~ s/\%pid/$XpdfServerId/;
-    verbosesys("$viewercmd \"$file\" &");
+    my $opts = $XpdfOpts;
+    $opts =~ s/\%pid/$XpdfServerId/;
+    start_viewer( $xpdf, split( ' ', $opts ), $file );
 }
 
-sub gv_is_running {
+sub viewer_is_running {
     return defined $ViewerPid && kill( 0, $ViewerPid );
 }
 
 sub show_plot_gv {
-    my ( $file, $new ) = @_;
-    if ( gv_is_running() and not $new and defined $ViewerFile and $ViewerFile eq $file ) {
+    my ( $gv, $file, $new ) = @_;
+    if ( viewer_is_running() and not $new and defined $ViewerFile and $ViewerFile eq $file ) {
         verbose "Telling gv (pid $ViewerPid) to reload.";
         kill( 'HUP', $ViewerPid );
         return;
     }
-    if ( gv_is_running() and $HoldView ) {
-        verbose "Closing gv (pid $ViewerPid).";
-        kill( 'TERM', $ViewerPid );
-    }
-    launch_gv($file);
+    close_viewer() if $HoldView;
+    $ViewerPid  = start_viewer( $gv, split( ' ', "$GvOpts " . make_viewer_opts() ), $file );
+    $ViewerFile = $file;
 }
 
-sub launch_gv {
-    my ($file) = @_;
-    if ( not $GvExe ) {
-        hwarn("Can't find the viewer gv. Not showing '$file'.");
-        return;
-    }
+sub show_plot_other {
+    my ( $viewer, $file, $new ) = @_;
+    return if viewer_is_running() and not $new and defined $ViewerFile and $ViewerFile eq $file;
+    close_viewer() if $HoldView;
+    $ViewerPid  = start_viewer( $viewer, $file );
+    $ViewerFile = $file;
+}
+
+sub show_plot_launcher {
+    my ( $launcher, $file, $new ) = @_;
+    return if $Opened{$file}++ and not $new;
+    start_viewer( $launcher, $file );
+}
+
+sub close_viewer {
+    return unless viewer_is_running();
+    verbose "Closing viewer (pid $ViewerPid).";
+    kill( 'TERM', $ViewerPid );
+    $ViewerPid = undef;
+}
+
+# Start a viewer program in the background, without a shell. Return its pid.
+sub start_viewer {
+    my (@cmd) = @_;
     use POSIX 'WNOHANG';
 
 # Using SIG{CHLD}= IGNORE
@@ -7694,14 +7730,12 @@ sub launch_gv {
     };
     my $pid = fork();
     die "unable to fork: $!" unless defined($pid);
-    my $opts = make_viewer_opts();
     if ( !$pid ) {    # child
-        exec("$GvExe $GvOpts $opts \"$file\"");    # no &, else we get pid of shell
-        die "unable to exec: $!";
+        open( STDERR, '>', '/dev/null' ) unless $Verbose;    # viewers are chatty
+        exec(@cmd) or die "unable to run $cmd[0]: $!";
     }
-    $ViewerPid  = $pid;
-    $ViewerFile = $file;
-    verbose "launched viewer: got pid $ViewerPid.";
+    verbose "Started viewer @cmd: pid $pid.";
+    return $pid;
 }
 
 sub do_examples {
@@ -7769,7 +7803,7 @@ sub plot_or_replot {
     if (defined $Outfile) {
         $outfilebase = strip_file_suffix($Outfile); }
     else {
-        $outfilebase = $Infile;
+        $outfilebase = $Infile eq '-' ? 'stdin' : $Infile;
     }
     my $files  = output_file_names($outfilebase);
     my $header = prepare_ps_file();
@@ -7824,30 +7858,30 @@ our $TODO;
 my $Script = File::Spec->rel2abs($Hexdens::ScriptName);
 
 my %ExampleMD5 = (
-     1 => '3392d0380f4cc6918944055e49b6c082',
-     2 => '8cb733daedd1b26773f8e9275b5a915f',
-     3 => 'd867fc76cff3712fbbb1be5727baf124',
-     4 => '8cd16fbed5d5e868ca9c8a700199e486',
-     5 => '9588749cae0ca2465c21bc00871114d3',
-     6 => 'e04ca4dca66df45f4f24611f18479418',
-     7 => '135e461c4efff6921203c264f0144d62',
-     8 => '477985d3f53101bc7ad71a7a5ce7f719',
-     9 => '062cc4725b1a45a7d4fa6afe7f67dd11',
-    10 => 'd33752c5e403a117f1a1d4b08a8ad41b',
-    11 => '7737e031d405d0b8118b4b6133588550',
-    12 => '2a1c546b260335cfe292dcd4c33601ab',
-    13 => '59de268257df86da030c0bc5890ffde8',
-    14 => '4c1fb332a3847b040f8d6b5b1de85bf4',
-    15 => '3bc8674bac6be0c71b391863257dc8d5',
-    16 => 'cfa50ada2e6c7fc919e81c94347b458e',
-    17 => '1aec2cace3cd5b239946dd2139f92f68',
-    18 => '54a28b30f001a2a3586dfab7c377fb80',
-    19 => 'b1b87ea5546c47906cc595c0653a56d2',
-    20 => 'bf9f9aaa59d449733d84c30df2cdf3bf',
-    21 => '49bd671ac36c65012d7119afa9d4bc12',
-    22 => '1d44ff970d135fb9161f23348c1db4c1',
-    23 => 'bd00bf90b4a33bf4ba30abdcc11c02ac',
-    24 => 'c3cbd635d0f6f0c7b0bdd3d53ce8e94e',
+     1 => '0d62024d85e3c5f58197466a3040485d',
+     2 => '42865724dda67ec75a97c9927bdc9008',
+     3 => '0f6f207ea0a5a29353a6930dddff1f4a',
+     4 => 'cf81195d9269c77e909519c690cfeea6',
+     5 => 'e4bed5ca9cd2efadfa6ac3c93821a864',
+     6 => 'c45f3becb457223c4a9c987db8a3dfa3',
+     7 => 'b27389e1e7dce16e23a28b26d47a2f78',
+     8 => '4fc1e66898ed1fbd97d237d424a11c33',
+     9 => '3c5a67b685bdd22989b5ae8239771b84',
+    10 => 'b8901e262aa259059c162d71b3e6ea6b',
+    11 => '405d621d18b60d05da0e0843f45a2ef9',
+    12 => '588e878bb7317265507080b66e5e8cc1',
+    13 => '06145b7d9a1dc47dbc7e571c98f42705',
+    14 => '025294dd5709ff8daa35cc5ca83b90e3',
+    15 => 'dfc62a528b3c40b3f95059be57afb01d',
+    16 => '50ce9131ac4d08c92e8c5a31b6800b86',
+    17 => '10c30be770ac716a92ac0ccd0b79e279',
+    18 => '9647521909e6c3119944ea6c2d355663',
+    19 => 'f3b2525f463ce9fbfffc346de7d596c1',
+    20 => 'a7696937a07056ef7a6c1570abc23fd7',
+    21 => '61326a03b30b152ce668a02e442efa67',
+    22 => 'fbde3924e8dcda0accf5298348d4313c',
+    23 => 'c55acc6359d34b4841f4593c6d3df4c9',
+    24 => 'ff7303a0e25d6874adca9284d024bf68',
 );
 
 #-------------------------------------------------------------------------------------
@@ -8024,6 +8058,9 @@ sub test_data_reading {
         [ ["% comment\n"],    [] ],
         [ ["   \n"],          [] ],
         [ ["  1 2 3\n"],      [ 1, 2, 3 ] ],
+        [ ["1|2|3\n"],        [ 1, 2, 3 ] ],
+        [ ["x,y,z\n"],        [undef] ],
+        [ ["2 0 nan\n"],      [undef] ],
     );
     my $dir = tempdir( CLEANUP => 1 );
     my @cases = (
@@ -8093,6 +8130,19 @@ sub test_data_formats {
     isnt( $three, 'missing', 'plot of three-column data written' );
     isnt( ps_md5("$dir/two.dat.ps"), 'missing', 'plot of two-column data written' );
     is( ps_md5("$dir/indented.dat.ps"), $three, 'indented data plots like unindented data' );
+
+    # A header line is skipped; later lines that are not data are reported.
+    spew( "$dir/header.dat", "x y value\n" . join( '', @three ) );
+    my ( $st, $out, $err ) = run_hexdens( $dir, '-ps', '-nokey', 'header.dat' );
+    is( ps_md5("$dir/header.dat.ps"), $three, 'a header line is skipped' );
+    is( $err, '', 'a header line is skipped quietly' );
+    spew( "$dir/bad.dat", join( '', @three[ 0 .. 2 ], "1 2 nan\n", @three[ 3 .. $#three ] ) );
+    ( $st, $out, $err ) = run_hexdens( $dir, '-ps', '-nokey', 'bad.dat' );
+    like( $err, qr/Skipped 1 line that is not data .*line 4: '1 2 nan'/, 'a bad line is reported' );
+
+    # Data from standard input; the plot is named stdin.ps.
+    system("cd '$dir' && '$^X' -x -w '$Script' -ps -nokey - <three.dat >/dev/null 2>&1");
+    is( ps_md5("$dir/stdin.ps"), $three, 'data from standard input' );
 }
 
 sub test_batch {
@@ -8339,6 +8389,68 @@ EOF2
 
     ( $st, $calls ) = $view->( '', '-viewer', 'gv', '-dis', '-ex', 3 );
     is_deeply( $calls, ['gv start ex3.pdf'], 'gv -ex: one viewer' );
+    test_other_viewers( $dir, $log );
+}
+
+# Viewers other than xpdf and gv, using fake programs in $dir/bin.
+sub test_other_viewers {
+    my ( $dir, $log ) = @_;
+    mkdir "$dir/bin";
+    unlink "$dir/.hexdens";    # it sets the fake xpdf and gv
+    my $fake = sub {
+        my ( $name, $stay ) = @_;
+        spew( "$dir/bin/$name", <<"EOF" );
+#!$^X
+\$SIG{TERM} = sub { open my \$f, '>>', '$log'; print \$f "$name closed\\n"; exit };
+open my \$p, '>>', '$dir/gv.pids'; print \$p "\$\$\\n"; close \$p;
+open my \$f, '>>', '$log'; print \$f "$name \@ARGV\\n"; close \$f;
+select( undef, undef, undef, 0.1 ) for 1 .. ($stay ? 50 : 0);
+EOF
+        chmod 0755, "$dir/bin/$name";
+    };
+    $fake->( 'fakeview', 1 );
+    $fake->( 'zathura',  1 );
+    $fake->( 'xdg-open', 0 );
+    symlink( Hexdens::ourwhich($_), "$dir/bin/$_" ) for grep { Hexdens::ourwhich($_) } qw(which gs);
+    run_hexdens( $dir, '-ps', '-ex', 2 );    # writes sq1.dat
+    my $view = sub {
+        my ( $coms, $path ) = @_;
+        unlink $log;
+        spew( "$dir/b", "set display\n${coms}exit\n" );
+        local $ENV{PATH} = $path // $ENV{PATH};
+        my ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'b' );
+        select( undef, undef, undef, 0.5 );
+        my @calls = split /\n/, slurp($log) // '';
+        kill 'TERM', split /\n/, slurp("$dir/gv.pids") // '';
+        unlink "$dir/gv.pids";
+        return \@calls;
+    };
+    my $calls = $view->("set viewer $dir/bin/fakeview\nset tri\nplot tr1.dat\nreplot\nset square\nplot sq1.dat\n");
+    is_deeply( $calls, [ 'fakeview tr1.dat.pdf', 'fakeview closed', 'fakeview sq1.dat.pdf' ],
+        'other viewer: started once per file, old one closed with holdview' );
+
+    $calls = $view->( "set tri\nplot tr1.dat\n", "$dir/bin" );
+    is_deeply( $calls, ['zathura tr1.dat.pdf'], 'auto viewer: first one installed is used' );
+
+    unlink "$dir/bin/zathura";
+    $calls = $view->( "set tri\nplot tr1.dat\nreplot\nset square\nplot sq1.dat\n", "$dir/bin" );
+    is_deeply( $calls, [ 'xdg-open tr1.dat.pdf', 'xdg-open sq1.dat.pdf' ],
+        'xdg-open: each file is opened once' );
+
+    # -html shows the documentation with xdg-open when no browser is set.
+    symlink( Hexdens::ourwhich('pod2html'), "$dir/bin/pod2html" ) if Hexdens::ourwhich('pod2html');
+    unlink $log;
+    { local $ENV{PATH} = "$dir/bin"; run_hexdens( $dir, '-html' ); }
+    select( undef, undef, undef, 0.5 );
+    is( slurp($log), "xdg-open hexdens.html\n", '-html: shown with xdg-open' );
+
+    # gset infile asks for the file with a file chooser.
+    spew( "$dir/bin/zenity", "#!/bin/sh\necho chosen.dat\n" );
+    chmod 0755, "$dir/bin/zenity";
+    spew( "$dir/b", "gset infile\nshow infile\nexit\n" );
+    my ( $st, $out );
+    { local $ENV{PATH} = "$dir/bin"; ( $st, $out ) = run_hexdens( $dir, '-batch', 'b' ); }
+    like( $out, qr/^Infile = 'chosen\.dat'$/m, 'gset: file chosen with zenity' );
 }
 
 # Plots go through ghostscript for eps and pdf. Skipped if gs is not installed.
@@ -8379,6 +8491,29 @@ sub test_ghostscript {
         my ( $st, $out ) = run_hexdens( $dir, '-batch', 'b' );
         like( slurp("$dir/sq1.dat.eps") // '', qr/^%%BoundingBox: 0 0 /m, 'big plot written' );
         like( $out, qr/^PlotWidth = 40 /m, 'shrinking a big plot does not change plotwidth' );
+    }
+  SKIP: {
+        skip 'ghostscript (gs) not found', 4 unless Hexdens::ourwhich('gs');
+        my $dir = tempdir( CLEANUP => 1 );
+        my $size = sub {    # width and height of a png, from its header
+            my $png = slurp(shift) // return;
+            return unless $png =~ /^\x89PNG/;
+            return unpack( 'NN', substr( $png, 16, 8 ) );
+        };
+        run_hexdens( $dir, '-png', '-ex', 1 );
+        my @lo = $size->("$dir/ex1.png");
+        ok( @lo == 2, 'png written' );
+        run_hexdens( $dir, '-png', '-dpi', 300, '-outfile', 'hi', 'sq1.dat' );
+        my @hi = $size->("$dir/hi.png");
+        ok( @hi == 2 && abs( $hi[0] / $lo[0] - 2 ) < 0.05, '-dpi 300 doubles the png size' )
+          or diag("sizes @lo, @hi");
+        ok( !glob("$dir/*.tmp*"), 'no temporary files left' );
+      SKIP: {
+            skip 'pdftocairo or pdf2svg not found', 1
+              unless Hexdens::ourwhich('pdftocairo') or Hexdens::ourwhich('pdf2svg');
+            run_hexdens( $dir, '-svg', '-ex', 1 );
+            like( slurp("$dir/ex1.svg") // '', qr/<svg/, 'svg written' );
+        }
     }
 }
 

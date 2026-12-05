@@ -47,8 +47,8 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.39 --  create density plots on a triangular or square lattice in postscript
-or pdf format.
+B<hexdens> v0.40 --  create density plots on a triangular or square lattice
+as pdf, png, svg, eps or PostScript.
 
 =head1  SYNOPSIS
 
@@ -177,7 +177,7 @@ Print documentation to  hexdens.html and try to open it in a browser (firefox by
 write (or rewrites) the output plot file. If FILENAME is given as an argument (in single quotes) then
 the data is read (or reread) from the file. If there is no argument, then the most recently read
 data is used. If you have set the option B<-dis> then hexdens will try to display the plot
-immediately in a viewer (which can be configured to be xpdf or ghostview.)
+immediately in a viewer (see B<-viewer>).
 
 =item B<replot>
 
@@ -306,8 +306,9 @@ Note that all variables begin with a dollar sign, as in the
 perl language.
 
 If possible a viewer is started to monitor
-the output file and update upon replotting. The default viewer is xpdf
-which is set in the configuration file F<.hexdens> (see below).
+the output file and update upon replotting. The viewer is chosen with
+B<-viewer>, or the parameter C<$Viewer> in the configuration file F<.hexdens>
+(see below).
 
 With the addition of recognizing a few commands, the
 interactive mode is executing your input as perl code. So
@@ -353,10 +354,15 @@ In the standard format, the input data file must have lines of the form
  x y val
 
 which causes a polygon with coloring representing val to be drawn at
-the point x,y.  Numbers can be separated by whitespace (spaces,tabs)
-or commas or anything not used to denote numbers (ie, digits . + - e
-E). Leading whitespace is ignored. Comment lines in the data file can
- start with the characters $ % ; ! # .  If the option B<-grided> (with
+the point x,y.  Numbers can be separated by whitespace (spaces, tabs),
+commas, or anything else that is not a letter or part of a number, so CSV
+files can be read. Leading whitespace is ignored. Comment lines in the data
+file can start with the characters % ; ! # . Lines with words in them are
+not data: those before the first data line (a header, such as C<x,y,value>)
+are skipped, and any later ones (such as a line with C<nan>) are skipped
+with a warning, leaving a hole in the plot. The data file name C<-> reads
+the data from standard input, as in C<some_program | hexdens -> ; the plot
+is then named F<stdin.pdf>.  If the option B<-grided> (with
 details described below) is set (or autodata detection is set) then
 the data file must consist of only the values, with the coordinates
 implied by the row and column of the number. In the grided format an n
@@ -401,9 +407,10 @@ not work on MS and Apple platforms without some work.
 
 =head2 Output file format
 
-The output file can be one of F<infilename.ps>,
-F<infilename.eps>, or F<infilename.pdf>.  You need to have
-ghostscript installed in order to write eps or pdf.  (All
+The output file can be one of F<infilename.pdf> (the default),
+F<infilename.png>, F<infilename.svg>, F<infilename.eps> or F<infilename.ps>.
+You need to have ghostscript installed in order to write pdf, png, svg or eps,
+and pdftocairo (in poppler-utils) or pdf2svg to write svg.  (All
 Linux and most Unix installations should have
 ghostscript. It is available for MS platforms. If you can
 view a PostScript document under Linux/Unix/MS Windows you
@@ -955,11 +962,12 @@ input filenames. This is intended for interactive use. But the B<plot>
 command also can set the input filename.
 
 B<-display> B<-nodisplay>
-Show plots in an external viewer, chosen with B<-viewer> (xpdf by default). The
-viewer programs are found automatically, or given by the C<$XpdfExe> and C<$GvExe>
-parameters, with options C<$XpdfOpts> and C<$GvOpts>. With xpdf, plots are shown
-in one window (or a new window for each plot if B<holdview> is unset). With gv, a
-replotted file is reloaded and a new file is opened in a new gv.
+Show plots in an external viewer, chosen with B<-viewer>. With xpdf, plots are
+shown in one window (or a new window for each plot if B<holdview> is unset).
+Other viewers are started once for each plot file and show the plot again
+when it is rewritten; with B<holdview>, the previous viewer is closed when
+another file is shown. xpdf and gv can also be given by the C<$XpdfExe> and
+C<$GvExe> parameters, with options C<$XpdfOpts> and C<$GvOpts>.
 If unset, then suppress launching viewer, even in interactive mode.
 
 B<-plotwidth> I<PLOTWIDTH>  (default 12)
@@ -968,17 +976,17 @@ is too big for the page and eps or pdf are requested, then the plot is automatic
 to fit on the page.
 
 B<-viewer> I<VIEWERNAME>
-(default C<xpdf>) Name of the viewer program used to view plots interactively.
-This may be one of C<xpdf> and C<gv>. In interactive mode, C<set viewer TAB TAB>
-may show a choice of viewers.
+(default C<auto>) The viewer program used to show plots: a program name, such
+as C<evince>, C<okular>, C<zathura>, C<xpdf>, C<gv>, C<xdg-open> or (on macOS)
+C<open>, or a path to a program. With C<auto>, the first of these that is
+installed is used: xpdf, evince, okular, zathura, atril, qpdfview, xdg-open
+(or open on macOS), gv. png and svg plots are shown with xdg-open or open
+when they are installed, since pdf viewers can't show them.
 
 B<-viewerscale> I<SCALE>
 If using gv as a viewer, scale (that is, magnify) the viewing area by
 this amount. If you use a different viewer, change the variable $ViewerScaleOpt in the
 configuration file.
-
-Note that if you change the file type in interactive mode with the following three commands, you
-must enter B<viewer> to launch a new viewer for the new output plot.
 
 B<-ps>
 Set the output file format to ps, PostScript.
@@ -990,6 +998,18 @@ Set the output file format to eps, Encapsulated PostScript.
 B<-pdf>
 Set the output file format to pdf. (default)
 (must have ghostscript installed)
+
+B<-png>
+Set the output file format to png, an image, for slides and web pages. Its
+resolution is set by B<-dpi>. (must have ghostscript installed)
+
+B<-dpi> I<DPI>
+(default 150) The resolution of png output, in dots per inch.
+
+B<-svg>
+Set the output file format to svg, scalable vector graphics, for web pages
+and editing in drawing programs. (must have ghostscript, and pdftocairo or
+pdf2svg, installed)
 
 B<-latexrun>  B<-nolatexrun>
 (default unset) Process the text (eg in title and labels) as latex commands. This calls
@@ -1080,9 +1100,8 @@ Hexdens requires a standard perl installation to produce postscript output.
 
 ghostscript (C<gs>) must  be installed to produce eps and pdf output.
 
-ghostview (C<gv>) or C<xpdf> must be installed if you want
-hexdens to launch viewers at the appropriate time. C<xpdf> is
-the preferred option. Use of other viewers is not supported.
+To show plots, a viewer must be installed: any pdf viewer, such as evince,
+okular, zathura or xpdf, or xdg-open (on macOS, open). See B<-viewer>.
 
 While not necessary for interactive mode, a perl readline
 package must be installed in order for readline support
@@ -1104,7 +1123,8 @@ helper programs. On linux/unix, this is not necessary.
 But for other operating systems, hexdens only supports discovering helper programs
 with I<File::Which>.
 
-kdialog is used by command gset.
+The command B<gset> uses a file chooser: zenity, kdialog, or on macOS the
+system's own.
 
 =head1  SAVING AND RESTORING SETTINGS
 

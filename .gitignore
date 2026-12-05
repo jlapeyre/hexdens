@@ -11,3 +11,5 @@
 example_images/*.png
 example_images/*.svg
 tests/
+/*.png
+/*.svg

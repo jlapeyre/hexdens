@@ -1,7 +1,7 @@
 # Hexdens
 
 Make density plots on a triangular lattice, tiled with hexagons, or on a square lattice.
-Output is PostScript, EPS or PDF.
+Output is PDF, PNG, SVG, EPS or PostScript.
 
 See the [documentation](DOC.pod) and other [examples](example_images/).
 
@@ -12,8 +12,10 @@ See the [documentation](DOC.pod) and other [examples](example_images/).
 ## Requirements
 
 * Perl 5. `hexdens` is a single script; put it somewhere on your `PATH`.
-* Ghostscript (`gs`) for EPS and PDF output.
-* Optional: `xpdf` or `gv` to view plots, a Perl readline module (preferably
+* Ghostscript (`gs`) for PDF, PNG, SVG and EPS output, and `pdftocairo` (poppler-utils)
+  or `pdf2svg` for SVG.
+* Optional: a viewer to show plots (any PDF viewer such as evince, okular, zathura or
+  xpdf, or `xdg-open`; `open` on macOS), a Perl readline module (preferably
   Term::ReadLine::Gnu) for a nicer interactive mode, and `File::Which`.
 
 See "REQUIREMENTS AND DEPENDENCIES" in the [documentation](DOC.pod) for details.
@@ -23,6 +25,9 @@ See "REQUIREMENTS AND DEPENDENCIES" in the [documentation](DOC.pod) for details.
 ```sh
 hexdens -demo            # show all the example plots
 hexdens -tri data.dat    # write data.dat.pdf from lines of 'x y val'
+hexdens -png data.csv    # write data.csv.png; a header line such as x,y,z is skipped
+some_program | hexdens -    # read the data from a pipe; writes stdin.pdf
+hexdens -pdfdoc          # write the documentation to hexdens.pdf
 hexdens -h               # list options
 ```
 
@@ -32,11 +37,11 @@ The documentation is POD in the script itself. After editing it, regenerate
 `DOC.pod` with `hexdens -poddoc` (or `./clean.sh`, which also removes generated files).
 
 The test suite is also inside the script, after `__DATA__`. Run it with `hexdens -test`.
-It needs only core Perl modules, plus ghostscript for the eps/pdf tests, which are
-skipped without it. It checks internal functions, command line and batch mode
+It needs only core Perl modules, plus ghostscript for the eps/pdf/png/svg tests and the
+programs for each `-pdfdoc` method; tests are skipped when a program is missing. It checks internal functions, command line and batch mode
 behavior, and that the example plots are unchanged, compared against MD5 hashes of
 their PostScript. After an intended change to the plots, run `hexdens -generatetest`
-and paste its output into the suite. Known bugs are recorded as TODO tests.
+and paste its output into the suite.
 
 ## License
 

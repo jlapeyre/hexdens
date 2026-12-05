@@ -272,7 +272,7 @@ it will be loaded automatically.
 Print this entire user documentation as plain text. Using B<man> or B<html> if possible
 preferable.
 
-=item B<listcolors>, B<listsymbols>, B<listfonts>, B<findcolors>
+=item B<listcolors>, B<listcolormaps>, B<listsymbols>, B<listfonts>, B<findcolors>
 
 =for trihelp commands stop
 
@@ -695,9 +695,13 @@ use B<read> and then B<plot>.)
 =head2      Density to Color map:
 
 B<-colormap> I<NAME>
-set the color map: one of B<viridis>, B<cividis>, B<plasma>, B<rdbu>, B<hue>
-(default), B<gray>, B<saturation>, B<brightness> or B<satbright>. A name may be
-shortened (C<-colormap vir>).
+set the color map: one of B<viridis> (default), B<cividis>, B<plasma>, B<rdbu>,
+B<hue>, B<gray>, B<saturation>, B<brightness> or B<satbright>. A name may be
+shortened (C<-colormap vir>). B<-listcolormaps> lists them. Examples 25-28 show
+hue, cividis, rdbu and plasma, and most other examples use viridis.
+
+B<-listcolormaps>
+print the color maps, each with a short description, marking the current one.
 
 B<viridis>, B<cividis> and B<plasma> are perceptually uniform: equal steps in
 the data look like equal steps in color, and they can be read by people with
@@ -722,7 +726,7 @@ the remaining two color parameters may be set manually and will change the
 appearance of the plot.
 
 B<-cmhue>
-(default)  set color map to 'hue' for density plot. This is a 'false color'
+set color map to 'hue' (the default before version 0.42) for density plot. This is a 'false color'
 plot. If B<-cmhue> is set, then  B<-saturation> and B<-brightness> set constant
 saturation and brightness
 
@@ -987,7 +991,7 @@ input filenames. This is intended for interactive use. But the B<plot>
 command also can set the input filename.
 
 B<-display> B<-nodisplay>
-Show plots in an external viewer, chosen with B<-viewer>. With xpdf, plots are
+Show plots in an external viewer, chosen with B<-viewer>. B<-viewer> turns this on. With xpdf, plots are
 shown in one window (or a new window for each plot if B<holdview> is unset).
 Other viewers are started once for each plot file and show the plot again
 when it is rewritten; with B<holdview>, the previous viewer is closed when
@@ -1013,8 +1017,9 @@ plots are shown with xdg-open or open when they are installed, since pdf
 viewers can't show them. To use one viewer every time you run hexdens in a
 directory, put C<$Viewer = 'zathura';> in F<.hexdens> there.
 
-Plots are shown in interactive mode, with B<-demo>, and with B<-display>;
-B<-viewer> alone does not show a plot from the command line.
+Giving B<-viewer> also turns on B<-display>, so C<hexdens -viewer zathura data.dat>
+writes the plot and shows it. (Plots are also shown in interactive mode and
+with B<-demo>.)
 
 B<-viewerscale> I<SCALE>
 If using gv as a viewer, scale (that is, magnify) the viewing area by

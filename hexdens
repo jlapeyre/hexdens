@@ -301,7 +301,7 @@ it will be loaded automatically.
 Print this entire user documentation as plain text. Using B<man> or B<html> if possible
 preferable.
 
-=item B<listcolors>, B<listsymbols>, B<listfonts>, B<findcolors>
+=item B<listcolors>, B<listcolormaps>, B<listsymbols>, B<listfonts>, B<findcolors>
 
 =for trihelp commands stop
 
@@ -724,9 +724,13 @@ use B<read> and then B<plot>.)
 =head2      Density to Color map:
 
 B<-colormap> I<NAME>
-set the color map: one of B<viridis>, B<cividis>, B<plasma>, B<rdbu>, B<hue>
-(default), B<gray>, B<saturation>, B<brightness> or B<satbright>. A name may be
-shortened (C<-colormap vir>).
+set the color map: one of B<viridis> (default), B<cividis>, B<plasma>, B<rdbu>,
+B<hue>, B<gray>, B<saturation>, B<brightness> or B<satbright>. A name may be
+shortened (C<-colormap vir>). B<-listcolormaps> lists them. Examples 25-28 show
+hue, cividis, rdbu and plasma, and most other examples use viridis.
+
+B<-listcolormaps>
+print the color maps, each with a short description, marking the current one.
 
 B<viridis>, B<cividis> and B<plasma> are perceptually uniform: equal steps in
 the data look like equal steps in color, and they can be read by people with
@@ -751,7 +755,7 @@ the remaining two color parameters may be set manually and will change the
 appearance of the plot.
 
 B<-cmhue>
-(default)  set color map to 'hue' for density plot. This is a 'false color'
+set color map to 'hue' (the default before version 0.42) for density plot. This is a 'false color'
 plot. If B<-cmhue> is set, then  B<-saturation> and B<-brightness> set constant
 saturation and brightness
 
@@ -1610,7 +1614,7 @@ sub Shell::run_shell {
     $ComActs{"?"} = $ComActs{help};
 
     # make commands out of these things that are also called via 'set'
-    foreach my $com (qw( listcolors findcolors listsymbols listfonts )) {
+    foreach my $com (qw( listcolors findcolors listsymbols listfonts listcolormaps )) {
         $ComActs{$com} = sub {
             Hexdens::process_command_line_options( { $com => $_[0] } );
             return undef;
@@ -1872,11 +1876,9 @@ $LandScape = FALSE;
 #$Ymin = -20;
 #$Ymax = 20;
 
-# Use color or grayscale to denote data value.
-# color 1, grayscale 0
-$ColorMap = 'hue';
-#$ColorMap = 'cmgray';
-#$ColorMap = 'saturation';
+# The color map: viridis, cividis, plasma, rdbu, hue, gray, saturation,
+# brightness or satbright. Run `hexdens -listcolormaps` to see what they are.
+$ColorMap = 'viridis';
 
 # These are the title and labels strings. Escape codes can be used as described in
 # the manual.
@@ -2390,7 +2392,7 @@ EOSHH
 
     @Optlist_non_interactive = (
         'h|help|?',     'v',             'i',         'listcolors:i',
-        'findcolors:s', 'listsymbols:i', 'ex:i',      'listfonts',
+        'findcolors:s', 'listsymbols:i', 'ex:i',      'listfonts', 'listcolormaps',
         'man',          'mandoc',        'poddoc',     'htmldoc',   'html',
         'pdfdoc:s',     'textdoc',       'version'
     );
@@ -2885,7 +2887,7 @@ EOSHH
 		    $option = $1;
 		    $line =~ s/B<no$option>//; # remove boolean negation option
 		    my $command_flag = FALSE;
-		    foreach ( qw( listcolors findcolors listfonts listsymbols
+		    foreach ( qw( listcolors findcolors listfonts listsymbols listcolormaps
                               html man ex ) ){
 			if( $option eq $_ ) { $command_flag = TRUE ;last}
 		    }
@@ -3379,6 +3381,10 @@ EOSHH
             print_codes_columns( \@RgbNames, $n );
             iexit(0);
         }
+        if ( exists $h->{listcolormaps} ) {
+            print_colormaps();
+            iexit(0);
+        }
         if ( exists $h->{listfonts} ) {
             print_codes_columns( [ keys %FontList ], 4 );
             iexit(0);
@@ -3750,7 +3756,9 @@ sub check_if_software_is_installed {
 # readable with color blindness and in grayscale (cividis is designed for
 # color vision deficiency); rdbu (matplotlib's RdBu_r, from ColorBrewer) is
 # a diverging blue-white-red map for data with a meaningful middle.
-our %ColorTables = (
+our ( %ColorTables, @ColorMaps, %ColorMapInfo );
+BEGIN {    # set at compile time: options are processed before this code runs
+%ColorTables = (
     viridis => '440154 470d60 48186a 482374 472d7b 453781 424086 3e4989 3b528b 375b8d 33638d
                 2f6b8e 2c728e 297a8e 26828e 23898e 21918c 1f988b 1fa088 22a785 28ae80 32b67a
                 3fbc73 4ec36b 5ec962 70cf57 84d44b 98d83e addc30 c2df23 d8e219 ece51b fde725',
@@ -3764,7 +3772,25 @@ our %ColorTables = (
                 aed3e6 c2ddec d4e6f1 e0ecf3 ecf2f5 f7f6f6 f9eee7 fbe5d8 fddcc9 fbccb4 f8bb9e
                 f5aa89 ee9677 e48066 db6b55 d05548 c53e3d ba2832 ab162a 930e26 7c0722 67001f',
 );
-our @ColorMaps = ( qw(hue gray saturation brightness satbright), sort keys %ColorTables );
+@ColorMaps = qw(viridis cividis plasma rdbu hue gray saturation brightness satbright);
+%ColorMapInfo = (
+    viridis    => 'dark blue, green, yellow; perceptually uniform, color-blind safe',
+    cividis    => 'dark blue, gray, yellow; made for color vision deficiency',
+    plasma     => 'dark blue, magenta, orange, yellow; perceptually uniform',
+    rdbu       => 'blue, white, red; diverging, white at zero',
+    hue        => 'rainbow of hues (set the range with cmlo and cmhi)',
+    gray       => 'shades of gray',
+    saturation => 'saturation of one hue (set the hue with hue)',
+    brightness => 'brightness of one hue (set the hue with hue)',
+    satbright  => 'saturation and brightness of one hue',
+);
+}
+
+# Print the color maps, marking the current one.
+sub print_colormaps {
+    printf "%s %-10s  %s\n", ( $_ eq $ColorMap ? '*' : ' ' ), $_, $ColorMapInfo{$_} for @ColorMaps;
+    print "(* is the current color map. Set it with -colormap NAME, or set colormap NAME.)\n";
+}
 
 sub is_table_colormap {
     return exists $ColorTables{$ColorMap};
@@ -4500,20 +4526,21 @@ sub setup_example_plots {
         },
         {
             FILE => 'tr1.dat',
-            ARGS => '-tri -saturation .5  -title \' -saturation .5 \''
+            ARGS => '-tri -cmhue -saturation .5  -title \' -saturation .5 \''
         },
         {
             FILE => 'tr1.dat',
-            ARGS => '-tri -brightness .5  -title \' -brightness .5 \''
+            ARGS => '-tri -cmhue -brightness .5  -title \' -brightness .5 \''
         },
         {
             FILE => 'sq1.dat',
             ARGS =>
 ' -title \'Test\it  several\bi \green  text\bf \black  features\rm  X\^ 2\- x\^ 2\- \xi \^ 2\- \langle X\rangle \^ \h-3 3\- \IndianRed2 \otimes \' -xlabel \'x\' -ylabel \'y\' '
         },
-        { FILE => 'tr1.dat', ARGS => q{-tri -colormap viridis -title 'Color map viridis'} },
+        { FILE => 'tr1.dat', ARGS => q{-tri -colormap hue -title 'Color map hue'} },
         { FILE => 'sq1.dat', ARGS => q{-colormap cividis -title 'Color map cividis'} },
         { FILE => 'tr1.dat', ARGS => q{-tri -colormap rdbu -title 'Color map rdbu'} },
+        { FILE => 'sq1.dat', ARGS => q{-colormap plasma -title 'Color map plasma'} },
     );
     for my $i ( 0 .. $#example_plots ) {    # sequential filenames
         my $j = $i + 1;
@@ -4543,6 +4570,8 @@ sub do_example {
     }
     # copy the format given on the command line that runs this example
     $args    .= " -$PSFormat -dpi $PngDpi ";
+    # and the color map, unless the example chooses one
+    $args .= " -colormap $ColorMap " unless $args =~ /-(?:cm|colormap)/;
     $outbase .= ".$PSFormat";
     # The child process only writes the plot; this process shows it.
     my $com = "$ScriptName -nodisplay $args -outfile $outbase $name";
@@ -8027,33 +8056,34 @@ our $TODO;
 my $Script = File::Spec->rel2abs($Hexdens::ScriptName);
 
 my %ExampleMD5 = (
-     1 => 'd1754bc5c96ebc65ed849b2c7fc43908',
-     2 => '5e360e34929525783b190a14e1c3bc4b',
-     3 => 'a721bd34e7d235757512f1a833bdbcf6',
-     4 => 'b3231755008801bd018753afc4fa3823',
+     1 => 'b00051ed04987c39ad00487af4e720e3',
+     2 => '6faa6376dc9cb512a950538f3c0e1ee5',
+     3 => 'e9abb8ca5e19c2b3e133e7518961aeab',
+     4 => 'edac3938be61bc04c590e73ee3ef0d9b',
      5 => 'a0eddaf4e9b9a7d42446ce1b4063d68b',
      6 => 'aac3326d96f13b8a1ff270fddf5a24bb',
      7 => 'bd82e9c581eb33d4e380b66711ca82c6',
      8 => 'e8bc4c4cb9b3b0e4ff9620bf927d5388',
      9 => '15edf7ca8c928c093eeb1df717399bf5',
     10 => '6bbeab4d32ac82f2d126aa2e49da415d',
-    11 => '2557e6c3f28449c123f20bb313d6d603',
-    12 => '10ea3f5fad2ef4c59c4a3040eb3d1041',
-    13 => 'e8bfc632552cabbfee0b7d5dab3d8cb7',
-    14 => 'd1be20772a39341b2d0a7558a7e58aaa',
-    15 => '12d0fdbbc44c86327e4e4b5e0708e0ca',
-    16 => '830e290c45ac75d0f23bc929ac36e928',
-    17 => '9afcbf2549bb08a5e2b6da0ae3a265d0',
-    18 => 'be3e66547e5a53ec3fef241ab2214c17',
-    19 => 'd94f667f6d9c4e88c60ef7e5e0682ced',
-    20 => 'e79534487ab34c2e3bd073288377a427',
-    21 => '34db36213d105fa111a4e0b47c33cde7',
+    11 => 'be6c90580b3a30a5a91ebbf01301fe52',
+    12 => '35db4a07dbd8b2040dc8151fa0793b67',
+    13 => 'ba3cb2a0bb9f45a0a1cfaaf2cbc7c78c',
+    14 => '7af3c0004677d85f9ee5e085b849e843',
+    15 => 'c91a9a521828a6ff0f2e735ee2bf6d89',
+    16 => '70fe86c85bb711721150bb931f43a9d1',
+    17 => '5154a90ee23c64c91c7be9ad90bc5508',
+    18 => '2823d82c62509bab11bdc65346beedad',
+    19 => 'd036530442260af262267ba17b93eb00',
+    20 => 'fc36d069a3e848e6b1186cfd46fe140a',
+    21 => '2c4d1b361b6531107ca03db56d15f30d',
     22 => 'a2538d5a73e0094197a967e1b88f92ce',
     23 => '057215dce5e2805e212e537fc40461bb',
-    24 => 'd802a8ad17433ce567c10d91595cd1d4',
-    25 => 'd63407b41ac84680cbc2cbe391496f2a',
+    24 => '4824d112d1cdcd50b8afed38666b4d80',
+    25 => '53c3653ee3a1e7d2cdfc8757a0b6654a',
     26 => '0ab7789ce3de3c67c8672ef38a2d4b4a',
     27 => '829f9a6cda1e1f241661ade63442c3e2',
+    28 => '8995069bbcc70b89a90e37770a2b09a4',
 );
 
 #-------------------------------------------------------------------------------------
@@ -8430,11 +8460,11 @@ sub test_parameter_files {
     unlink("$dir/.hexdens");
 
     run_hexdens( $dir, '-ps', '-ex', 3 );    # writes tr1.dat
-    run_hexdens( $dir, '-ps', '-tri', '-cmlo', '0.5', '-outfile', 'cl', 'tr1.dat' );
+    run_hexdens( $dir, '-ps', '-tri', '-cmhue', '-cmlo', '0.5', '-outfile', 'cl', 'tr1.dat' );
     spew( "$dir/tr1.dat.p", "\$ColorMapLo = 0.5;\n" );
-    run_hexdens( $dir, '-ps', '-tri', '-outfile', 'pf', 'tr1.dat' );
+    run_hexdens( $dir, '-ps', '-tri', '-cmhue', '-outfile', 'pf', 'tr1.dat' );
     unlink("$dir/tr1.dat.p");
-    run_hexdens( $dir, '-ps', '-tri', '-outfile', 'none', 'tr1.dat' );
+    run_hexdens( $dir, '-ps', '-tri', '-cmhue', '-outfile', 'none', 'tr1.dat' );
     my $cl = ps_md5("$dir/cl.ps");
     isnt( $cl, ps_md5("$dir/none.ps"), 'cmlo changes the plot' );
     is( ps_md5("$dir/pf.ps"), $cl, 'infile.p sets parameters' );
@@ -8691,7 +8721,15 @@ sub test_colormaps {
     is_deeply( $labels->('div.ps'), [qw(-3.00 0.00 3.00)], 'rdbu: range symmetric about zero, linear' );
     my $ps = slurp("$dir/div.ps") // '';
     like( $ps, qr/^\/cmn 33 def$/m, 'table color map written' );
-    unlike( slurp("$dir/lin.ps") // '', qr/tablecolor/, 'no table for the hue color map' );
+    like( slurp("$dir/lin.ps") // '', qr/% color map viridis/, 'viridis is the default color map' );
+    run_hexdens( $dir, '-ps', '-cmhue', '-outfile', 'hue', 'd.dat' );
+    unlike( slurp("$dir/hue.ps") // '', qr/tablecolor/, 'no table for the hue color map' );
+    ( undef, my $list ) = run_hexdens( $dir, '-listcolormaps' );
+    like( $list, qr/^\* viridis .*\n(?:  \w+ .*\n){8}/m, '-listcolormaps lists the nine maps, marking the current one' );
+    spew( "$dir/b", "set colormap plasma\nex 1\nex 5\nexit\n" );
+    ( undef, my $exout ) = run_hexdens( $dir, '-batch', 'b' );
+    like( $exout, qr/-colormap plasma .*sq1\.dat/, 'examples use the current color map' );
+    unlike( $exout, qr/-cmgray.*-colormap/, 'unless they choose their own' );
     run_hexdens( $dir, '-ps', '-colormap', 'vir', '-outfile', 'v', 'd.dat' );
     like( slurp("$dir/v.ps") // '', qr/% color map viridis/, 'a color map name can be shortened' );
     my ( $st, $out, $err ) = run_hexdens( $dir, '-ps', '-colormap', 'bogus', 'd.dat' );

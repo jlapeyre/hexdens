@@ -1,7 +1,3 @@
-* add ability to write tick labels with numbers multiplied by powers
-  of ten, so that the power of ten can be put into the label.
-  Also the ability to use scientific notation on the tick labels.
-
 * saving and restoring not complete.
 
 * completion with show, set, etc. needs improvement (remove useless completions, etc.)

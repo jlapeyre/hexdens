@@ -1771,8 +1771,7 @@ our ($OptionArg)
 
 our (
     $PlotWidth,    $AspectRatio,  $LandScape,     $Xmin,           $Xmax,
-    $Ymin,         $Ymax,         $XTickStart,    $XTickInt,       $YTickStart,
-    $YTickInt,     $ZeroAbs,      $Pow2Eps,       @MagicIntervals, @Divisions,
+    $Ymin,         $Ymax,         $ZeroAbs,      $Pow2Eps,       @MagicIntervals, @Divisions,
     $ColorMap,     $Hue,          $XLabel,        $YLabel,     $KeyLabel,
     $RotateYLabel, $Title,        $TitleYOffset,  $TitleXOffset,
     $LBound,       $HBound,       $TickInterval,  $NumberOfSides,
@@ -2270,15 +2269,6 @@ $InterpolateCmd = FALSE;
 $LBound = 'auto';
 $HBound = 'auto';
 $TickInterval = "auto";
-
-# These are manual tick values. This is currently disabled.
-# These are the starting point and interval for ticks.
-# Ticks are drawn both directions  from start point, till
-# the edge of the plot is reached.
-$XTickStart = 0;
-$XTickInt = 3;
-$YTickStart = 0;
-$YTickInt = 3;
 
 
 EOPARAMS
@@ -5017,23 +5007,6 @@ sub make_xticks {
         $s .= "($xshow) $xlpos ybhi $xpos ybhi drawttick\n" if $TTickDraw;
     }
     return $s;
-
-    # Looks Like following is not used !!
-    $x = $XTickStart;
-    for ( ; ; ) {
-        $s .= "($x) $x yblo  drawbtick\n" if $BTickDraw;
-        $s .= "($x) $x ybhi  drawttick\n" if $TTickDraw;
-        $x -= $XTickInt;
-        last if $x < $Xlo;
-    }
-    $x = $XTickStart + $XTickInt;
-    for ( ; ; ) {
-        last if $x > $Xhi;
-        $s .= "($x) $x yblo  drawbtick\n" if $BTickDraw;
-        $s .= "($x) $x ybhi  drawttick\n" if $TTickDraw;
-        $x += $XTickInt;
-    }
-    return $s;
 }
 
 sub make_yticks {
@@ -5071,23 +5044,6 @@ sub make_yticks {
         $y = 0 if abs($y) < $ZeroAbs;
         $s .= "($yshow) xblo $ylpos xblo $ypos drawltick\n" if $LTickDraw;
         $s .= "($yshow) xbhi $ylpos xbhi $ypos drawrtick\n" if $RTickDraw;
-    }
-    return $s;
-
-    # Looks Like following is not used !!
-    $y = $YTickStart;
-    for ( ; ; ) {
-        $s .= "($y)  xblo $y drawltick\n" if $LTickDraw;
-        $s .= "($y) xbhi $y  drawrtick\n" if $RTickDraw;
-        $y -= $YTickInt;
-        last if $y < $Ylo;
-    }
-    $y = $YTickStart + $YTickInt;
-    for ( ; ; ) {
-        last if $y > $Yhi;
-        $s .= "($y) xblo $y  drawltick\n" if $LTickDraw;
-        $s .= "($y) xbhi $y  drawrtick\n" if $RTickDraw;
-        $y += $YTickInt;
     }
     return $s;
 }

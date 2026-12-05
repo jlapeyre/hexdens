@@ -31,6 +31,7 @@ hexdens -colormap rdbu -keylabel 'Density (cm\^ -3\- )' data.dat
                          # blue-white-red colors; label the key
 hexdens -listcolormaps   # the color maps (default viridis: color-blind safe)
 hexdens -viewer zathura data.dat   # write the plot and show it in zathura
+echo "\$Viewer = 'zathura';" >> ~/.hexdens   # make it the default viewer
 hexdens -pdfdoc          # write the documentation to hexdens.pdf
 hexdens -h               # list options
 ```

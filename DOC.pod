@@ -1013,8 +1013,8 @@ that takes the plot file name as its argument works.
 With C<auto>, the first of these that is installed is used: xpdf, evince,
 okular, zathura, atril, qpdfview, xdg-open (or open on macOS), gv. png and svg
 plots are shown with xdg-open or open when they are installed, since pdf
-viewers can't show them. To use one viewer every time you run hexdens in a
-directory, put C<$Viewer = 'zathura';> in F<.hexdens> there.
+viewers can't show them. To use one viewer every time, put
+C<$Viewer = 'zathura';> in F<~/.hexdens> (or in F<.hexdens> for one directory).
 
 Giving B<-viewer> also turns on B<-display>, so C<hexdens -viewer zathura data.dat>
 writes the plot and shows it. (Plots are also shown in interactive mode and
@@ -1186,11 +1186,13 @@ will override previously set values. There
 is a copy of F<.hexdens> inside the F<hexdens> executable program,
 which is a plain text file (a perl program). If you edit these internal parameters,
 then they become the default parameters.
+Settings for every directory go in F<~/.hexdens>, in your home directory (for
+example C<$Viewer = 'zathura';>); it is read before F<.hexdens>, which can
+override it.
 In summary, parameters are set in this order: 1) internal (default) parameters,
-2) parameters in F<.hexdens>, 3) parameters in F<infilename.p>,
-4) parameters in F<save.hexdens> (saved with the B<save> command),
-5) parameters
-given on the command line. 6) parameters set interactively.
+2) parameters in F<~/.hexdens>, 3) parameters in F<.hexdens>, 4) parameters in
+F<infilename.p>, 5) parameters in F<save.hexdens> (saved with the B<save> command),
+6) parameters given on the command line, 7) parameters set interactively.
 In this list, settings with higher numbers override
 settings with lower numbers. In addition, the command B<load> can be used at anytime interactively
 to restore parameters settings that were saved with B<save> F<FILENAME>.

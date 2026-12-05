@@ -1,5 +1,3 @@
 * saving and restoring not complete.
 
-* completion with show, set, etc. needs improvement (remove useless completions, etc.)
-
 * optionally doing the /pd postscript routine in perl might make rendering to pdf faster.

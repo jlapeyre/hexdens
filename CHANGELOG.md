@@ -4,6 +4,17 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.46 (2026-12-05)
+
+Tab completion (with Term::ReadLine::Gnu).
+
+* `show` completes settings, not every command line option (it offered
+  `version`, `poddoc`, `man` and a garbled `h|help|?`).
+* `set infile`, `set outfile` and `read` complete file names.
+* `set viewer` offers `auto` and the viewers that are installed.
+* `unset` leaves out the `no` forms (`noaxis`), and the command list leaves
+  out the aliases `h`, `?` and `!`.
+
 ## 0.45 (2026-12-05)
 
 * Tick labels for very large or very small coordinates are written in

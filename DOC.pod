@@ -47,7 +47,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.40 --  create density plots on a triangular or square lattice
+B<hexdens> v0.41 --  create density plots on a triangular or square lattice
 as pdf, png, svg, eps or PostScript.
 
 =head1  SYNOPSIS
@@ -694,6 +694,25 @@ use B<read> and then B<plot>.)
 
 =head2      Density to Color map:
 
+B<-colormap> I<NAME>
+set the color map: one of B<viridis>, B<cividis>, B<plasma>, B<rdbu>, B<hue>
+(default), B<gray>, B<saturation>, B<brightness> or B<satbright>. A name may be
+shortened (C<-colormap vir>).
+
+B<viridis>, B<cividis> and B<plasma> are perceptually uniform: equal steps in
+the data look like equal steps in color, and they can be read by people with
+color blindness and when printed in grayscale. B<cividis> is designed
+specifically for color vision deficiency. B<viridis> is a good choice for most
+plots. B<rdbu> is a diverging map, blue through white to red (color-blind
+safe), for data where zero, or the middle, matters, such as differences. With
+B<rdbu>, if the data has both signs the color range is made symmetric about
+zero, so that white is zero, and values are not raised to a power
+(B<-usepower> has no effect). These four come from matplotlib (rdbu is its
+RdBu_r, from ColorBrewer). B<-cmlo> and B<-cmhi> do not apply to them.
+
+The other maps are described below; B<-cmgray>, B<-cmhue> and so on are the
+same as B<-colormap gray>, B<-colormap hue>, ....
+
 B<-cmgray>
 Make a grayscale density plot. That is, the value of the data is represented by shades of gray.
 
@@ -744,7 +763,8 @@ then these cmlo and cmhi are interpreted instead as grayscale values. If B<-cmsa
 chosen, they are interpreted as saturation values, and likewise with B<-cmbrightness>.
 
 B<-cmlo>  I<HUE>
-(HUE is from 0 to 1 )(default 0) Lowest value of range of hue in mapping data to hue
+(HUE is from 0 to 1 )(default 0.2) Lowest value of range of hue in mapping data to hue.
+B<-cmlo> and B<-cmhi> do not apply to the color maps viridis, cividis, plasma and rdbu.
 
 B<-cmhi>  I<HUE>
 (HUE is from 0 to 1) (default 1) Upper limit of range of hue.
@@ -777,6 +797,11 @@ set the string used as the x-axis label.
 
 B<-ylabel> I<'the y label'>
 set the string used as the y-axis label.
+
+B<-keylabel> I<'the key label'>
+set a label for the color key, such as the quantity shown and its units
+(C<-keylabel 'Temperature (K)'>). It is drawn rotated, to the right of the
+key. It may use the same font and script commands as the title.
 
 B<-rotylabel>, B<-norotylabel>
 (default) Rotate (or not) the y-axis label by 90 degrees

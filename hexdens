@@ -35,6 +35,7 @@ use Term::ReadLine;
 use Text::ParseWords;
 use Data::Dumper;
 use Carp;
+use File::Spec;
 
 # Use File::Which, if installed, to find helper programs. See ourwhich().
 my $HaveWhich = eval { require File::Which; 1; };
@@ -7793,6 +7794,19 @@ sub show_plot {
     else                      { show_plot_other( $path, $file, $new ) }
 }
 
+# The major version of an xpdf program, from 'xpdf -v'; cached. 4 if unknown.
+my %XpdfVersion;
+sub xpdf_major_version {
+    my ($xpdf) = @_;
+    return $XpdfVersion{$xpdf} //= do {
+        my $v = qx{'$xpdf' -v 2>&1} // '';
+        $v =~ /version (\d+)\./ ? $1 : 4;
+    };
+}
+
+# xpdf 3 opens the file named after '-remote NAME'. In xpdf 4 everything
+# after '-remote NAME' is a command (a file name there gave an empty window),
+# so the file is opened with openFile(), and the window is raised.
 sub show_plot_xpdf {
     my ( $xpdf, $file, $new ) = @_;
     if ( not defined $XpdfServerId or !$HoldView or $new ) {
@@ -7800,7 +7814,15 @@ sub show_plot_xpdf {
     }
     my $opts = $XpdfOpts;
     $opts =~ s/\%pid/$XpdfServerId/;
-    start_viewer( $xpdf, split( ' ', $opts ), $file );
+    my @opts = split( ' ', $opts );
+    if ( xpdf_major_version($xpdf) >= 4 and $opts =~ /(?:^|\s)-remote\s+(\S+)/ ) {
+        my $server = $1;
+        $opts =~ s/(?:^|\s)-remote\s+\S+/ /;
+        start_viewer( $xpdf, split( ' ', $opts ), '-remote', $server,
+            'openFile(' . File::Spec->rel2abs($file) . ')', 'raise' );
+        return;
+    }
+    start_viewer( $xpdf, @opts, $file );
 }
 
 sub viewer_is_running {
@@ -8465,10 +8487,13 @@ sub test_tile_sizes {
 sub test_viewers {
     my $dir = tempdir( CLEANUP => 1 );
     my $log = "$dir/viewer.log";
-    spew( "$dir/fakexpdf", <<"EOF1" );
+    for my $v ( 3, 4 ) {    # fake xpdf 3 and xpdf 4
+        spew( "$dir/fakexpdf" . ( $v == 3 ? 3 : '' ), <<"EOF1" );
 #!$^X
+if ( "\@ARGV" eq '-v' ) { print "xpdf version $v.06\\n"; exit }
 open my \$f, '>>', '$log'; print \$f "xpdf \@ARGV\\n";
 EOF1
+    }
     spew( "$dir/fakegv", <<"EOF2" );
 #!$^X
 sub logit { open my \$f, '>>', '$log'; print \$f "\@_\\n"; close \$f }
@@ -8478,7 +8503,7 @@ open my \$p, '>>', '$dir/gv.pids'; print \$p "\$\$\\n"; close \$p;
 logit("gv start \@ARGV");
 select( undef, undef, undef, 0.1 ) for 1 .. 50;
 EOF2
-    chmod 0755, "$dir/fakexpdf", "$dir/fakegv";
+    chmod 0755, "$dir/fakexpdf", "$dir/fakexpdf3", "$dir/fakegv";
     run_hexdens( $dir, '-ps', '-ex', 3 );    # writes tr1.dat
     my $view = sub {
         my ( $coms, @args ) = @_;
@@ -8496,18 +8521,25 @@ EOF2
     is_deeply( $calls, [ 'gv start tr1.dat.pdf', 'gv reload' ], 'gv: replot reloads the same gv' );
 
     ( $st, $calls ) = $view->("plot tr1.dat\nreplot\n");
-    is_deeply( $calls, [ ('xpdf -remote SERV -z page -aaVector no tr1.dat.pdf') x 2 ],
-        'xpdf: replot uses the same xpdf window' );
+    is_deeply( $calls, [ ("xpdf -z page -aaVector no -remote SERV openFile($dir/tr1.dat.pdf) raise") x 2 ],
+        'xpdf 4: replot opens the plot in the same xpdf window and raises it' );
 
     ( $st, $calls ) = $view->("unset holdview\nplot tr1.dat\nreplot\n");
     is( scalar(@$calls), 2, 'xpdf without holdview: two plots shown' );
-    isnt( ( split ' ', $calls->[0] )[2], ( split ' ', $calls->[1] // '' )[2],
+    isnt( ( split ' ', $calls->[0] )[6], ( split ' ', $calls->[1] // '' )[6],
         'xpdf without holdview: each plot in a new window' );
 
     ( $st, $calls ) = $view->("plot tr1.dat\nset viewer gv\nreplot\nset viewer xpdf\nreplot\n");
     is( $st, 0, 'switching between xpdf and gv: hexdens is not killed' );
     is_deeply( [ map { (split)[0] } @$calls ], [ 'xpdf', 'gv', 'xpdf' ],
         'switching between xpdf and gv: each plot is shown in the chosen viewer' );
+
+    rename "$dir/fakexpdf", "$dir/fakexpdf4";
+    rename "$dir/fakexpdf3", "$dir/fakexpdf";
+    ( $st, $calls ) = $view->("plot tr1.dat\n");
+    rename "$dir/fakexpdf", "$dir/fakexpdf3";
+    rename "$dir/fakexpdf4", "$dir/fakexpdf";
+    is_deeply( $calls, ['xpdf -remote SERV -z page -aaVector no tr1.dat.pdf'], 'xpdf 3: file name after -remote NAME' );
 
     ( $st, $calls ) = $view->("set viewer gv\nexample 2\nexample 3\nexample 3\n");
     is_deeply( $calls, [ 'gv start ex2.pdf', 'gv start ex3.pdf', 'gv reload' ],

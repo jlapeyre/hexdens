@@ -4,6 +4,24 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.41 (2026-12-04)
+
+Color-blind-safe color maps and a key label.
+
+* `-colormap NAME` chooses the color map. New maps from matplotlib: `viridis`,
+  `cividis` and `plasma` are perceptually uniform and readable with color
+  blindness and in grayscale; `rdbu` is a diverging blue-white-red map. With
+  `rdbu`, data of both signs gets a color range symmetric about zero, so white
+  is zero. The default is still `hue`.
+* `-keylabel 'TEXT'` labels the color key (for example with the quantity and its
+  units).
+* The key labels were wrong with the default settings: they showed the value
+  for the square of each bar's position, so they were unevenly spaced (the
+  middle of data from -a to a was labeled -a/2, not 0). Only `-usepower` plots
+  were labeled correctly. Plots are otherwise unchanged.
+* Examples 25-27 show viridis, cividis and rdbu.
+* The documented default of `-cmlo` is fixed (0.2, not 0).
+
 ## 0.40 (2026-12-04)
 
 Modern viewers, png and svg output, and friendlier input.

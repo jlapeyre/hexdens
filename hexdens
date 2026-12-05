@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.42';
+our $VERSION = '0.43';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -76,7 +76,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.42 --  create density plots on a triangular or square lattice
+B<hexdens> v0.43 --  create density plots on a triangular or square lattice
 as pdf, png, svg, eps or PostScript.
 
 =head1  SYNOPSIS
@@ -277,8 +277,8 @@ Write example plot number I<N> and display it in the viewer.
 
 =item B<read> I<somefile.data>
 
-Reads the data from the file, that can then be plotted with
-B<plot>. Use this to force rereading of data file.  You can also use
+Reads the data from the file, that can then be plotted with the
+command B<plot>. Use this to force rereading of data file.  You can also use
 C<plot 'filename'>, but it will not re-read the data.
 
 =item B<save> I<configfile>
@@ -725,23 +725,23 @@ use B<read> and then B<plot>.)
 
 B<-colormap> I<NAME>
 set the color map: one of B<viridis> (default), B<cividis>, B<plasma>, B<rdbu>,
-B<hue>, B<gray>, B<saturation>, B<brightness> or B<satbright>. A name may be
-shortened (C<-colormap vir>). B<-listcolormaps> lists them. Examples 25-28 show
-hue, cividis, rdbu and plasma, and most other examples use viridis.
+the older B<hue>, B<gray>, B<saturation>, B<brightness> or B<satbright>. A
+name may be shortened (C<-colormap vir>). B<-listcolormaps> lists them. Examples
+25-28 show hue, cividis, rdbu and plasma, and most other examples use viridis.
+The maps B<viridis>, B<cividis> and B<plasma> are perceptually uniform: equal
+steps in the data look like equal steps in color, and they can be read by
+people with color blindness and when printed in grayscale. B<cividis> is
+designed specifically for color vision deficiency. B<viridis> is a good choice
+for most plots. B<rdbu> is a diverging map, blue through white to red
+(color-blind safe), for data where zero, or the middle, matters, such as
+differences. With B<rdbu> white is zero: the color range is made symmetric
+about zero, so data that is all positive is shown in reds and data that is all
+negative in blues. Values are not raised to a power (B<-usepower> has no
+effect). These four come from matplotlib (rdbu is
+its RdBu_r, from ColorBrewer). B<-cmlo> and B<-cmhi> do not apply to them.
 
 B<-listcolormaps>
 print the color maps, each with a short description, marking the current one.
-
-B<viridis>, B<cividis> and B<plasma> are perceptually uniform: equal steps in
-the data look like equal steps in color, and they can be read by people with
-color blindness and when printed in grayscale. B<cividis> is designed
-specifically for color vision deficiency. B<viridis> is a good choice for most
-plots. B<rdbu> is a diverging map, blue through white to red (color-blind
-safe), for data where zero, or the middle, matters, such as differences. With
-B<rdbu>, if the data has both signs the color range is made symmetric about
-zero, so that white is zero, and values are not raised to a power
-(B<-usepower> has no effect). These four come from matplotlib (rdbu is its
-RdBu_r, from ColorBrewer). B<-cmlo> and B<-cmhi> do not apply to them.
 
 The other maps are described below; B<-cmgray>, B<-cmhue> and so on are the
 same as B<-colormap gray>, B<-colormap hue>, ....
@@ -797,7 +797,7 @@ chosen, they are interpreted as saturation values, and likewise with B<-cmbright
 
 B<-cmlo>  I<HUE>
 (HUE is from 0 to 1 )(default 0.2) Lowest value of range of hue in mapping data to hue.
-B<-cmlo> and B<-cmhi> do not apply to the color maps viridis, cividis, plasma and rdbu.
+This and B<-cmhi> do not apply to the color maps viridis, cividis, plasma and rdbu.
 
 B<-cmhi>  I<HUE>
 (HUE is from 0 to 1) (default 1) Upper limit of range of hue.
@@ -1043,8 +1043,8 @@ that takes the plot file name as its argument works.
 With C<auto>, the first of these that is installed is used: xpdf, evince,
 okular, zathura, atril, qpdfview, xdg-open (or open on macOS), gv. png and svg
 plots are shown with xdg-open or open when they are installed, since pdf
-viewers can't show them. To use one viewer every time you run hexdens in a
-directory, put C<$Viewer = 'zathura';> in F<.hexdens> there.
+viewers can't show them. To use one viewer every time, put
+C<$Viewer = 'zathura';> in F<~/.hexdens> (or in F<.hexdens> for one directory).
 
 Giving B<-viewer> also turns on B<-display>, so C<hexdens -viewer zathura data.dat>
 writes the plot and shows it. (Plots are also shown in interactive mode and
@@ -1216,11 +1216,13 @@ will override previously set values. There
 is a copy of F<.hexdens> inside the F<hexdens> executable program,
 which is a plain text file (a perl program). If you edit these internal parameters,
 then they become the default parameters.
+Settings for every directory go in F<~/.hexdens>, in your home directory (for
+example C<$Viewer = 'zathura';>); it is read before F<.hexdens>, which can
+override it.
 In summary, parameters are set in this order: 1) internal (default) parameters,
-2) parameters in F<.hexdens>, 3) parameters in F<infilename.p>,
-4) parameters in F<save.hexdens> (saved with the B<save> command),
-5) parameters
-given on the command line. 6) parameters set interactively.
+2) parameters in F<~/.hexdens>, 3) parameters in F<.hexdens>, 4) parameters in
+F<infilename.p>, 5) parameters in F<save.hexdens> (saved with the B<save> command),
+6) parameters given on the command line, 7) parameters set interactively.
 In this list, settings with higher numbers override
 settings with lower numbers. In addition, the command B<load> can be used at anytime interactively
 to restore parameters settings that were saved with B<save> F<FILENAME>.
@@ -3713,9 +3715,20 @@ sub load_param_file {
     return;
 }
 
-#  Read parameters from the files .hexdens
+# Whether two paths name the same existing file.
+sub same_file {
+    my ( $a, $b ) = map { [ stat $_ ] } @_;
+    return @$a && @$b && $a->[0] == $b->[0] && $a->[1] == $b->[1];
+}
+
+#  Read parameters from the files ~/.hexdens, .hexdens
 #  and infilename.p and eval the perl code therein.
 sub initialize {
+    my $home = defined $ENV{HOME} ? File::Spec->catfile( $ENV{HOME}, $Initfilename ) : undef;
+    if ( defined $home and -e $home and !same_file( $home, $Initfilename ) ) {
+        verbose("Reading parameters from '$home'.");
+        load_param_file($home);
+    }
     if ( -e $Initfilename ) {
         verbose("Reading parameters from '$Initfilename'.");
         load_param_file($Initfilename);
@@ -4197,6 +4210,7 @@ sub process_data_file_line {
         verbose "X Nearest neighbor distance is $xmin_dist.";
         verbose "Y Nearest neighbor distance is $ymin_dist.";
         verbose "Sum of data values $sum.";
+        warn_if_not_lattice() if $AutoLength and !$is_grid;
 
         # Allow for width of hexes on edge
 	# sometimes want this, sometimes not ?
@@ -4218,6 +4232,23 @@ sub process_data_file_line {
 
         return 1;
     }    # end read_data()
+
+    # The tile size is found from the distance between the first point and its
+    # nearest neighbor. On a lattice, tiles of that size cover the area of the
+    # data; scattered points give tiles that cover little of it, and a plot of
+    # specks. Warn about that.
+    sub warn_if_not_lattice {
+        my $area = ( $DXhi - $DXlo ) * ( $DYhi - $DYlo );
+        return if $area <= 0 or $min_dist <= 0;
+        my $per_point = $SameUnits ? $min_dist : $xmin_dist * $ymin_dist;
+        my $cover = @Xs * $per_point / $area;
+        verbose sprintf( "Tiles cover about %.0f%% of the data area.", 100 * $cover );
+        return if $cover >= 0.5;
+        my $pct = $cover < 0.01 ? 'under 1%' : sprintf( 'about %.0f%%', 100 * $cover );
+        hwarn( "The points do not seem to lie on a lattice: the tiles cover only $pct\n"
+              . "of the plot, so the plot will be mostly empty. hexdens plots data on a\n"
+              . "square or triangular lattice. Set the tile size with -sidelength." );
+    }
 
     # Return the tile side lengths (side, x side, y side) for plotting the
     # data read by read_data(): the settings $LengthOfSide, $XLengthOfSide
@@ -4293,12 +4324,24 @@ sub process_data_file_line {
     }
 
     # The range of values mapped to the color map. For a diverging color map
-    # it is symmetric about zero if the data spans zero, so zero is the middle.
+    # it is symmetric about zero, so zero is the middle (white): data of one
+    # sign uses only half of the map.
     sub color_range {
-        return ( $min_v, $max_v )
-          unless is_diverging_colormap() and $min_v < 0 and $max_v > 0;
-        my $m = -$min_v > $max_v ? -$min_v : $max_v;
+        return ( $min_v, $max_v ) unless is_diverging_colormap();
+        my $m = abs($min_v) > abs($max_v) ? abs($min_v) : abs($max_v);
         return ( -$m, $m );
+    }
+
+    # Data far from zero uses only a sliver of a diverging map, and looks
+    # nearly uniform. Say so.
+    sub warn_if_little_color {
+        my ( $lo, $hi ) = color_range();
+        return unless is_diverging_colormap() and $hi > $lo;
+        my $used = ( $max_v - $min_v ) / ( $hi - $lo );
+        return if $used >= 0.1;
+        hwarn( sprintf( "With color map '%s' white is zero, and the data (%g to %g) is far from zero,\n"
+              . "so it uses only %.0f%% of the colors and will look nearly uniform. Use a\n"
+              . "color map such as viridis for data like this.", $ColorMap, $min_v, $max_v, 100 * $used ) );
     }
 
     sub norm_linear {
@@ -4307,6 +4350,7 @@ sub process_data_file_line {
             herror( "Zero range in data values!");
 	    return FALSE;
         }
+        warn_if_little_color();
         for my $i ( 0 .. $#Xs ) {
             $b[$i] = ( $V[$i] - $lo ) / ( $hi - $lo );
             $nlin[$i] = $b[$i];
@@ -4578,7 +4622,6 @@ sub do_example {
     print "$com\n";
     verbosesys $com;
     $LastOutfile = $outbase;
-    print "ex " . ( $n + 1 ) . ": plot file $LastOutfile\n";
     show_plot($LastOutfile) if $view;
 }
 
@@ -6731,6 +6774,7 @@ WHITEEOL
     }
     unlink("$files->{ps}.tmp");
     $LastOutfile = $outfile;
+    print "Wrote $outfile\n" if defined $outfile and -e $outfile;
 
     # end of program
 }
@@ -8055,6 +8099,9 @@ use File::Spec;
 our $TODO;
 my $Script = File::Spec->rel2abs($Hexdens::ScriptName);
 
+# An empty home directory, so the user's ~/.hexdens does not change the results.
+$ENV{HOME} = tempdir( CLEANUP => 1 );
+
 my %ExampleMD5 = (
      1 => 'b00051ed04987c39ad00487af4e720e3',
      2 => '6faa6376dc9cb512a950538f3c0e1ee5',
@@ -8289,6 +8336,14 @@ sub test_data_reading {
 
 sub test_command_line {
     my $dir = tempdir( CLEANUP => 1 );
+    # Interactive help takes a line starting with B< as the next option, so a
+    # description line starting with one cuts the help short.
+    my $pod = slurp($Script);
+    my @bad;
+    for my $section ( $pod =~ /^=for trihelp (?:commands|options) start\n(.*?)^=for trihelp/msg ) {
+        push @bad, $section =~ /(?<=[^\n]\n)(B<[^\n]*)/g;
+    }
+    is_deeply( \@bad, [], 'no help text line starts with B< in the middle of a paragraph' );
     my ( $st, $out, $err ) = run_hexdens( $dir, '-version' );
     is( $out, "hexdens $Hexdens::VERSION\n", '-version' );
     is( $st, 0, '-version exit status' );
@@ -8325,6 +8380,12 @@ sub test_data_formats {
     spew( "$dir/three.dat", join( '', @three ) );
     spew( "$dir/two.dat",   join( '', @two ) );
     spew( "$dir/indented.dat", join( '', map { "  $_" } @three ) );
+    my ( $st, $out, $err ) = run_hexdens( $dir, '-ps', 'three.dat' );
+    is( $out, "Wrote three.dat.ps\n", 'the written file is reported' );
+    is( $err, '', 'no warning for lattice data' );
+    spew( "$dir/scat.dat", "0 0 1\n0.01 0.01 2\n3 1 3\n1 3 4\n2 2 5\n3 3 6\n" );
+    ( $st, $out, $err ) = run_hexdens( $dir, '-ps', 'scat.dat' );
+    like( $err, qr/do not seem to lie on a lattice/, 'scattered points: warned that the plot will be mostly empty' );
     run_hexdens( $dir, '-ps', '-nokey', 'three.dat' );
     run_hexdens( $dir, '-ps', '-nokey', 'two.dat' );
     run_hexdens( $dir, '-ps', '-nokey', 'indented.dat' );
@@ -8458,6 +8519,17 @@ sub test_parameter_files {
     ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'show' );
     like( $err, qr/Error in parameter file '\.hexdens'/, 'error in .hexdens is reported' );
     unlink("$dir/.hexdens");
+
+    # ~/.hexdens is read first; .hexdens overrides it
+    spew( "$ENV{HOME}/.hexdens", "\$ColorMapLo = 0.3;\n\$ColorMapHi = 0.9;\n" );
+    spew( "$dir/show2", "show cmlo cmhi\nexit\n" );
+    ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'show2' );
+    like( $out, qr/^ColorMapLo = 0\.3$/m, '~/.hexdens sets parameters' );
+    spew( "$dir/.hexdens", "\$ColorMapLo = 0.4;\n" );
+    ( $st, $out, $err ) = run_hexdens( $dir, '-batch', 'show2' );
+    like( $out, qr/^ColorMapLo = 0\.4$/m, '.hexdens overrides ~/.hexdens' );
+    like( $out, qr/^ColorMapHi = 0\.9$/m, 'and keeps the rest of ~/.hexdens' );
+    unlink( "$dir/.hexdens", "$ENV{HOME}/.hexdens" );
 
     run_hexdens( $dir, '-ps', '-ex', 3 );    # writes tr1.dat
     run_hexdens( $dir, '-ps', '-tri', '-cmhue', '-cmlo', '0.5', '-outfile', 'cl', 'tr1.dat' );
@@ -8719,6 +8791,13 @@ sub test_colormaps {
     is_deeply( $labels->('pow.ps'), [qw(-1.00 0.00 3.00)], 'key labels follow the power with power norming' );
     run_hexdens( $dir, '-ps', '-keylabelskip', 16, '-colormap', 'rdbu', '-usepower', '-outfile', 'div', 'd.dat' );
     is_deeply( $labels->('div.ps'), [qw(-3.00 0.00 3.00)], 'rdbu: range symmetric about zero, linear' );
+    spew( "$dir/pos.dat", join '', map { my $x = $_; map { "$x $_ " . ( 1 + ( $x + 5 * $_ ) / 12 ) . "\n" } 0 .. 4 } 0 .. 4 );
+    my ( undef, undef, $poserr ) = run_hexdens( $dir, '-ps', '-keylabelskip', 16, '-colormap', 'rdbu', '-outfile', 'pos', 'pos.dat' );
+    is_deeply( $labels->('pos.ps'), [qw(-3.00 0.00 3.00)], 'rdbu: positive data, white is still zero' );
+    is( $poserr, '', 'rdbu: no warning when the data uses enough of the map' );
+    spew( "$dir/far.dat", join '', map { my $x = $_; map { "$x $_ " . ( 100 + $x + $_ ) . "\n" } 0 .. 4 } 0 .. 4 );
+    ( undef, undef, my $farerr ) = run_hexdens( $dir, '-ps', '-colormap', 'rdbu', 'far.dat' );
+    like( $farerr, qr/far from zero.*nearly uniform/s, 'rdbu: data far from zero is warned about' );
     my $ps = slurp("$dir/div.ps") // '';
     like( $ps, qr/^\/cmn 33 def$/m, 'table color map written' );
     like( slurp("$dir/lin.ps") // '', qr/% color map viridis/, 'viridis is the default color map' );

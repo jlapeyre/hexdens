@@ -4,6 +4,20 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.43 (2026-12-05)
+
+Friendlier everyday use.
+
+* Each plot reports the file it is written to (`Wrote data.dat.pdf`).
+* A warning when the points do not lie on a lattice: the tiles then cover
+  little of the plot, which came out as a page of specks.
+* Settings for every directory are read from `~/.hexdens` (such as
+  `$Viewer = 'zathura';`), before `.hexdens`, which can override them.
+* `rdbu`: white is always zero, so data of one sign is shown in reds or in
+  blues only. Data far from zero, which would look uniform, is warned about.
+* Interactive help for `colormap`, `cmlo` and `read` was cut off after one
+  line.
+
 ## 0.42 (2026-12-04)
 
 viridis is the default color map, and viewer fixes.

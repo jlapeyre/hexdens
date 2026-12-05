@@ -140,8 +140,8 @@ Here is an example:
  hexdens> plot 'other.dat'
 
 In the example, the first plot is displayed twice, adding a title the second time. Then, data from
-a second data file is plotted. If Term::Readline is installed on your system (It is available
-as a package in all linux distributions.) then you can use command history and tab completion.
+a second data file is plotted. If Term::ReadLine::Gnu is installed (see L</"REQUIREMENTS AND DEPENDENCIES">) you can use
+command line editing, history and tab completion.
 (Ie, hit 'tab' twice after typing a bit.)
 Try tab completion in various contexts. (In particular, this document may be out of date,
 and tab completion can show available commands or arguments.)
@@ -1000,13 +1000,21 @@ the width of the plotted data area in centimeters. If the plot
 is too big for the page and eps or pdf are requested, then the plot is automatically rescaled
 to fit on the page.
 
-B<-viewer> I<VIEWERNAME>
-(default C<auto>) The viewer program used to show plots: a program name, such
-as C<evince>, C<okular>, C<zathura>, C<xpdf>, C<gv>, C<xdg-open> or (on macOS)
-C<open>, or a path to a program. With C<auto>, the first of these that is
-installed is used: xpdf, evince, okular, zathura, atril, qpdfview, xdg-open
-(or open on macOS), gv. png and svg plots are shown with xdg-open or open
-when they are installed, since pdf viewers can't show them.
+B<-viewer> I<PROGRAM>
+(default C<auto>) The program that shows the plots. Give the name of its
+executable, as you would type it in a shell, or its full path: for example
+C<-viewer zathura>, C<-viewer evince>, C<-viewer okular>, C<-viewer xpdf>,
+C<-viewer gv>, C<-viewer xdg-open>, or C<-viewer open> on macOS. Any program
+that takes the plot file name as its argument works.
+
+With C<auto>, the first of these that is installed is used: xpdf, evince,
+okular, zathura, atril, qpdfview, xdg-open (or open on macOS), gv. png and svg
+plots are shown with xdg-open or open when they are installed, since pdf
+viewers can't show them. To use one viewer every time you run hexdens in a
+directory, put C<$Viewer = 'zathura';> in F<.hexdens> there.
+
+Plots are shown in interactive mode, with B<-demo>, and with B<-display>;
+B<-viewer> alone does not show a plot from the command line.
 
 B<-viewerscale> I<SCALE>
 If using gv as a viewer, scale (that is, magnify) the viewing area by
@@ -1098,7 +1106,8 @@ write example plot number I<n>. If B<-display> is given, show plot in viewer.
 B<-demo> I<n>
 write and display all example plots. If optional number I<n> is given,
 there is a pause of I<n> seconds between plots. Otherwise the user is prompted
-for the next example.
+for the next example. The plots are shown in the viewer chosen with B<-viewer>;
+with B<-nodisplay> they are only written.
 
 B<-v>
 verbose print more messages during operation.
@@ -1134,8 +1143,10 @@ package must be installed in order for readline support
 be enabled. This makes the interactive mode much more friendly.
 There are two different perl readline modules.
 Command line completion in interactive mode is only supported if
-the perl gnu readline interface is available. This will be in
-a package named something like I<libterm-readline-gnu-perl>.
+the perl gnu readline interface, Term::ReadLine::Gnu, is installed: the
+package I<perl-Term-ReadLine-Gnu> on Fedora, I<libterm-readline-gnu-perl> on
+Debian and Ubuntu, or C<cpan Term::ReadLine::Gnu>. Without a readline module
+hexdens says so when interactive mode starts.
 
 The program I<ipe> is necessary for the B<-latexrun> option to process latex
 text.

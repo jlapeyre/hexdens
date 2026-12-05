@@ -4,6 +4,12 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.44 (2026-12-05)
+
+* `-keylabels N` sets how many color bars in the key are labeled with their
+  values, evenly spaced from bottom to top (default 9, as before; 0 for none).
+  `-keylabelskip` still works; setting `keylabels` turns it off.
+
 ## 0.43 (2026-12-05)
 
 Friendlier everyday use.

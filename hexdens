@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.43';
+our $VERSION = '0.44';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -76,7 +76,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.43 --  create density plots on a triangular or square lattice
+B<hexdens> v0.44 --  create density plots on a triangular or square lattice
 as pdf, png, svg, eps or PostScript.
 
 =head1  SYNOPSIS
@@ -899,9 +899,13 @@ corresponding to colors on the plot. Default is set.
 B<-keynbars>  I<NUM>
 (default 33) the number of bars (that is the number of different colors) to draw in the color key.
 
+B<-keylabels> I<N>
+(default 9) The number of color bars in the key that are labeled with their
+values, evenly spaced from the bottom bar to the top one. 0 means no labels.
+
 B<-keylabelskip>  I<NUM>
-(default 4) Print a numerical label on a color bar in the key for
-only every NUMth bar. By default there are then 9 numerical labels on the color bars.
+label every NUMth color bar in the key instead, starting with the bottom one
+(1 labels every bar). Setting B<keylabels> turns this off.
 
 B<-keywidth> I<NUM>
 (default 0.03) Width of key as a fraction of the framewidth.
@@ -1782,7 +1786,7 @@ our (
     $DotForTimes,        $XAxis,          $YAxis,   $DataNorming,
     $DataTransformPower, $UseColTrans,    $ColorMapHi,
     $ColorMapLo,         $ShowNormalized, $DrawKey, $NumKeyBars,
-    $KeyLabelSkip,       $KeySepGray,     $KeyExpRaise, $Xbuf, $Ybuf,
+    $KeyLabelSkip, $NumKeyLabels, $KeySepGray,     $KeyExpRaise, $Xbuf, $Ybuf,
     $PlainFontname,      $ItalicFontname, $Font,        $BoldFontname,
     $BoldItalicFontname, $Saturation,     $Brightness,  $KeyYOffset,
     $KeyXOffset,         $KeyWidth,       $KeyHeight,
@@ -2054,10 +2058,12 @@ $DrawKey = TRUE;
 # number of colors/grays to show in key for plot
 $NumKeyBars = 33;
 
-# The key shows several bars with colors. Put a numerical label on every
-# nth bar, where n is KeyLabelSkip. Eg, a value of 1 means print a label on
-# every bar.
-$KeyLabelSkip = 4;
+# The key shows several bars with colors. NumKeyLabels of them, evenly
+# spaced from bottom to top, are labeled with their values (0 for none).
+$NumKeyLabels = 9;
+# Or set KeyLabelSkip to label every nth bar instead (1 labels every bar).
+# Setting keylabels clears it.
+$KeyLabelSkip = undef;
 
 
 # Gray value for horizontal lines separating key colors
@@ -2418,7 +2424,7 @@ EOSHH
 	'viewer:s', 'readline!',
 	'fontscale=f',
         'display!', 'batch=s',     'grided!',  'autodata!',
-        'demo:i',     'outfile=s', 'infile=s',  'keylabelskip=i', 'key!',
+        'demo:i',     'outfile=s', 'infile=s',  'keylabelskip=i', 'keylabels=i', 'key!',
         'xbuf=f',     'ybuf=f',
         'keywidth=f', 'keyheight=f', 'keyxoffset=f',   'keyyoffset=f',
         'xaxis!',   'yaxis!',  'ticksb!', 'tickst!','ticksl!', 'ticksr!',
@@ -2691,6 +2697,20 @@ EOSHH
         ],
         keynbars     => { VAR => 'NumKeyBars',   OPTVAL => 1, CHK => 'posint' },
         keylabelskip => { VAR => 'KeyLabelSkip', OPTVAL => 1, CHK => 'posint' },
+        keylabels    => {
+            VAR    => 'NumKeyLabels',
+            OPTVAL => 1,
+            CHK    => 'nonnegint',
+            SETSUB => sub {    # also clears keylabelskip, which would override it
+                my $n = strip_spaces( $_[0] // '' );
+                if ( !is_nonnegint($n) ) {
+                    herror("keylabels must be a non-negative integer (0 for no labels).");
+                    return;
+                }
+                $NumKeyLabels = $n;
+                $KeyLabelSkip = undef;
+            },
+        },
         cmhi => { VAR => 'ColorMapHi', OPTVAL => 1, CHK => 'posfloat1' },
         cmlo => { VAR => 'ColorMapLo', OPTVAL => 1, CHK => 'nonnegfloat1' },
         latticegray =>
@@ -5088,10 +5108,11 @@ sub make_key_color_boxes {
     }
     # keylabelright: the right end of the widest number, for the key label
     $s = "gsave\n/keylabelright keyxpos keywidth add def\n";
+    my %labeled = map { $_ => 1 } key_labeled_bars();
     for my $i ( 0 .. $NumKeyBars - 1 ) {
         $val = '';
 
-        $val = real_show( $kb[$i] ) if $i % $KeyLabelSkip == 0;
+        $val = real_show( $kb[$i] ) if $labeled{$i};
 
         # To move text left side of key, we need to know its width.
         # For this, we need a routine like drawscinot that computes the
@@ -5118,6 +5139,20 @@ EOK
     }
     $s .= "grestore\n";
     return $s;
+}
+
+# The key bars (0 is the bottom) that get a numerical label: every
+# KeyLabelSkip-th bar if that is set, otherwise NumKeyLabels bars evenly
+# spaced from bottom to top.
+sub key_labeled_bars {
+    my $bars = $NumKeyBars;
+    return grep { $_ % $KeyLabelSkip == 0 } 0 .. $bars - 1 if $KeyLabelSkip;
+    my $n = $NumKeyLabels // 0;
+    return () if $n <= 0;
+    return (0) if $bars == 1;
+    $n = 2     if $n == 1;       # bottom and top
+    $n = $bars if $n > $bars;
+    return map { int( $_ * ( $bars - 1 ) / ( $n - 1 ) + 0.5 ) } 0 .. $n - 1;
 }
 
 sub draw_axes {
@@ -8789,6 +8824,13 @@ sub test_colormaps {
     is_deeply( $labels->('lin.ps'), [qw(-1.00 1.00 3.00)], 'key labels are evenly spaced with linear norming' );
     run_hexdens( $dir, '-ps', '-keylabelskip', 16, '-usepower', '-outfile', 'pow', 'd.dat' );
     is_deeply( $labels->('pow.ps'), [qw(-1.00 0.00 3.00)], 'key labels follow the power with power norming' );
+    run_hexdens( $dir, '-ps', '-keylabels', 5, '-outfile', 'k5', 'd.dat' );
+    is_deeply( $labels->('k5.ps'), [qw(-1.00 0.00 1.00 2.00 3.00)], 'keylabels: that many labels, evenly spaced, ends included' );
+    run_hexdens( $dir, '-ps', '-keylabels', 0, '-outfile', 'k0', 'd.dat' );
+    is_deeply( $labels->('k0.ps'), [], 'keylabels 0: no labels' );
+    spew( "$dir/kb", "set keylabelskip 16\nset keylabels 3\nshow keylabelskip\nexit\n" );
+    my ( undef, $kout ) = run_hexdens( $dir, '-batch', 'kb' );
+    like( $kout, qr/^KeyLabelSkip = undefined$/m, 'setting keylabels turns off keylabelskip' );
     run_hexdens( $dir, '-ps', '-keylabelskip', 16, '-colormap', 'rdbu', '-usepower', '-outfile', 'div', 'd.dat' );
     is_deeply( $labels->('div.ps'), [qw(-3.00 0.00 3.00)], 'rdbu: range symmetric about zero, linear' );
     spew( "$dir/pos.dat", join '', map { my $x = $_; map { "$x $_ " . ( 1 + ( $x + 5 * $_ ) / 12 ) . "\n" } 0 .. 4 } 0 .. 4 );

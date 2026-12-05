@@ -829,7 +829,8 @@ B<-xlabel> I<'the x label'>
 set the string used as the x-axis label.
 
 B<-ylabel> I<'the y label'>
-set the string used as the y-axis label.
+set the string used as the y-axis label. It is placed left of the tick labels, moved further left
+if they are wide.
 
 B<-keylabel> I<'the key label'>
 set a label for the color key, such as the quantity shown and its units
@@ -987,7 +988,10 @@ B<-axis> B<-noaxis>
 (default)  draw both x and y axis, or neither
 
 B<-ticks> B<-noticks>
-Draw tick marks on all four sides of the frame (default set)
+Draw tick marks on all four sides of the frame (default set). Tick labels
+for very large or very small coordinates (100000 and up, or under 0.001) are
+written in scientific notation, with one power of ten for each axis, as in
+0.5x10^-6, 1x10^-6.
 
 B<-ticksl> B<-noticksl>
 Draw tick marks on left side of frame
@@ -4967,6 +4971,20 @@ sub pshexn {
 }
 
 
+# PostScript labels for tick values: plain numbers, or, when the values are very
+# large or very small, [(mantissa) (exponent)] with one exponent for the axis
+# (0, 0.5x10^-6, 1x10^-6, ...).
+sub tick_labels {
+    my @t = @_;
+    my ($big) = sort { $b <=> $a } map { abs } @t;
+    return map { "($_)" } @t unless $big;
+    my $e = floor( log($big) / log(10) + 1e-9 );
+    return map { "($_)" } @t if $e > -4 and $e < 5;
+    return map {
+        abs($_) < $big * 1e-9 ? '(0)' : sprintf( '[(%s) (%d)]', sprintf( '%.6g', $_ / 10**$e ), $e )
+    } @t;
+}
+
 sub make_xticks {
     my ($x);
     my $s = '';
@@ -4993,9 +5011,10 @@ sub make_xticks {
         $nticks--;
     }
     my ( $xpos, $xlpos, $xshow );
+    my @xlabels = tick_labels(@sxticks);
     for my $i ( 0 .. $nticks - 1 ) {
         $xpos = $xlpos = $x = $xticks[$i];
-        $xshow = $sxticks[$i];
+        $xshow = $xlabels[$i];
 
         # adjust end ticks a bit
         if ( $TicksShiftOuter ) {
@@ -5003,8 +5022,8 @@ sub make_xticks {
             $xlpos = "$x rtickfontheight 2 div add" if $i == 0;
         }
         $x = 0 if abs($x) < $ZeroAbs;
-        $s .= "($xshow) $xlpos yblo $xpos yblo drawbtick\n" if $BTickDraw;
-        $s .= "($xshow) $xlpos ybhi $xpos ybhi drawttick\n" if $TTickDraw;
+        $s .= "$xshow $xlpos yblo $xpos yblo drawbtick\n" if $BTickDraw;
+        $s .= "$xshow $xlpos ybhi $xpos ybhi drawttick\n" if $TTickDraw;
     }
     return $s;
 }
@@ -5032,9 +5051,10 @@ sub make_yticks {
         $nticks--;
     }
     my $yshow;
+    my @ylabels = tick_labels(@syticks);
     for my $i ( 0 .. $nticks - 1 ) {
         $ypos = $ylpos = $y = $yticks[$i];
-        $yshow = $syticks[$i];
+        $yshow = $ylabels[$i];
 
         # adjust end ticks a bit
         if ( $TicksShiftOuter ) {
@@ -5042,8 +5062,8 @@ sub make_yticks {
             $ylpos = "$y rtickfontheight 2 div add" if $i == 0;
         }
         $y = 0 if abs($y) < $ZeroAbs;
-        $s .= "($yshow) xblo $ylpos xblo $ypos drawltick\n" if $LTickDraw;
-        $s .= "($yshow) xbhi $ylpos xbhi $ypos drawrtick\n" if $RTickDraw;
+        $s .= "$yshow xblo $ylpos xblo $ypos drawltick\n" if $LTickDraw;
+        $s .= "$yshow xbhi $ylpos xbhi $ypos drawrtick\n" if $RTickDraw;
     }
     return $s;
 }
@@ -5639,6 +5659,7 @@ sub draw_marks {
         $topstring = <<"EOL";
 
 /$mainfont /$basefontname findfont $fontsize scalefont def
+/mainfontheight $fontsize def
 /$italicfont /$ItalicFontname findfont $fontsize scalefont def
 /$boldfont /$BoldFontname findfont $fontsize scalefont def
 /$bolditalicfont /$BoldItalicFontname findfont $fontsize scalefont def
@@ -6492,7 +6513,8 @@ sub choose_file_dialog {
     sub create_post_prolog_strings {
         my $boxwidth = $XBhi - $XBlo;
         $data   = make_data_postscript();
-        $yticks = make_yticks();
+        # ticklabelleft: the left end of the widest left tick label (for the y label)
+        $yticks = "/ticklabelleft xblo def\n" . make_yticks();
         $xticks = make_xticks();
         $title  = '';                       # in case it has been set once
         $title  = make_title() if defined $Title and $Title ne '';
@@ -6514,18 +6536,13 @@ sub choose_file_dialog {
         $sh     = $YLabelYOffset;
 
         if ( $YLabel ne '' ) {
-            if ( $RotateYLabel ) {
-                $ylabel = print_to_left_rot(
-                    ( ( 1 - $sh ) * $YBlo + ( 1 + $sh ) * $Yhi ) / 2,
-                    $XBlo - ( $boxwidth * $YLabelXOffset * $FontScale ),
-                    $YLabel );
-            }
-            else {
-                $ylabel = print_to_left(
-                    ( ( 1 - $sh ) * $YBlo + ( 1 + $sh ) * $Yhi ) / 2,
-                    $XBlo - ( $boxwidth * $YLabelXOffset * $FontScale ),
-                    $YLabel );
-            }
+            # At its usual place, or further left if the tick labels would
+            # reach it (a rotated label extends left by about its font height).
+            my $x = $XBlo - ( $boxwidth * $YLabelXOffset * $FontScale );
+            my $room = $RotateYLabel ? 'tickfontheight 0.5 mul mainfontheight 0.8 mul add' : 'tickfontheight 0.5 mul';
+            $x = "$x ticklabelleft $room sub 2 copy gt { exch } if pop";
+            my $y = ( ( 1 - $sh ) * $YBlo + ( 1 + $sh ) * $Yhi ) / 2;
+            $ylabel = $RotateYLabel ? print_to_left_rot( $y, $x, $YLabel ) : print_to_left( $y, $x, $YLabel );
         }
 
     }
@@ -6922,6 +6939,7 @@ $font_declarations_com
 /ticklabelfont /$PlainFontname  findfont tickfontheight scalefont def
 /keyfont /$PlainFontname  findfont keyfontheight scalefont def
 /keysymfont /Symbol  findfont keyfontheight scalefont def
+/ticksymfont /Symbol  findfont tickfontheight scalefont def
 /axislabelfont /$PlainFontname findfont axislabelfontheight scalefont def
 /numberpolyfont /$PlainFontname  findfont numberpolyfontheight scalefont def
 
@@ -7139,6 +7157,25 @@ $colormap_table% Fill the polygon. Also stroke its outline in the same color, se
 } def
 
 % draw tick at bottom
+% A tick label is a string, or [(mantissa) (exponent)] for mantissa x 10^exponent.
+/tickshowlabel {
+    dup type /arraytype eq {
+        aload pop /tickexp exch def
+        show
+        ticksymfont setfont (\264) show
+        ticklabelfont setfont (10) show
+        0 $KeyExpRaise rtickfontheight mul rmoveto
+        gsave $ExponentScale $ExponentScale scale tickexp show grestore
+        tickexp stringwidth pop $ExponentScale mul
+        $KeyExpRaise rtickfontheight mul neg rmoveto
+    } { show } ifelse
+} def
+
+% The width of a tick label.
+/ticklabelwidth {    % nulldevice resets the transform, so keep it
+    gsave matrix currentmatrix nulldevice setmatrix 0 0 moveto tickshowlabel currentpoint pop grestore
+} def
+
 /drawbtick {
     gsave
     ticklinewidth setlinewidth
@@ -7154,11 +7191,11 @@ $colormap_table% Fill the polygon. Also stroke its outline in the same color, se
     stroke
     labxtick labytick moveto
     dup   % label
-    stringwidth pop
+    ticklabelwidth
     neg 2 div   rtickfontheight neg
     ticklabeloffset sub  rmoveto
 %    neg 2 div   0  rmoveto
-    show  % pop label
+    tickshowlabel
     grestore
 } def
 
@@ -7178,10 +7215,10 @@ $colormap_table% Fill the polygon. Also stroke its outline in the same color, se
     stroke
     labxtick labytick moveto
     dup   % label
-    stringwidth pop
+    ticklabelwidth
 %    neg 2 div   tickfontheight 1.2 div  rmoveto
     neg 2 div   ticklabeloffset  rmoveto
-    show  % pop label
+    tickshowlabel
     grestore
 } def
 
@@ -7201,10 +7238,11 @@ $colormap_table% Fill the polygon. Also stroke its outline in the same color, se
     stroke
     labxtick labytick moveto
     dup   % label
-    stringwidth pop
+    ticklabelwidth
     neg  ticklabeloffset sub tickfontheight neg 3 div  rmoveto
+    currentpoint pop dup ticklabelleft lt { /ticklabelleft exch def } { pop } ifelse  % for the y label
 %    neg  0   rmoveto
-    show  % pop label
+    tickshowlabel
     grestore
 } def
 
@@ -7225,8 +7263,7 @@ $colormap_table% Fill the polygon. Also stroke its outline in the same color, se
     stroke
     labxtick labytick moveto
     ticklabeloffset tickfontheight neg 3 div  rmoveto
-    show
-%    ticklabel show  % pop label
+    tickshowlabel
     grestore
 } def
 
@@ -8097,34 +8134,34 @@ my $Script = File::Spec->rel2abs($Hexdens::ScriptName);
 $ENV{HOME} = tempdir( CLEANUP => 1 );
 
 my %ExampleMD5 = (
-     1 => 'b00051ed04987c39ad00487af4e720e3',
-     2 => '6faa6376dc9cb512a950538f3c0e1ee5',
-     3 => 'e9abb8ca5e19c2b3e133e7518961aeab',
-     4 => 'edac3938be61bc04c590e73ee3ef0d9b',
-     5 => 'a0eddaf4e9b9a7d42446ce1b4063d68b',
-     6 => 'aac3326d96f13b8a1ff270fddf5a24bb',
-     7 => 'bd82e9c581eb33d4e380b66711ca82c6',
-     8 => 'e8bc4c4cb9b3b0e4ff9620bf927d5388',
-     9 => '15edf7ca8c928c093eeb1df717399bf5',
-    10 => '6bbeab4d32ac82f2d126aa2e49da415d',
-    11 => 'be6c90580b3a30a5a91ebbf01301fe52',
-    12 => '35db4a07dbd8b2040dc8151fa0793b67',
-    13 => 'ba3cb2a0bb9f45a0a1cfaaf2cbc7c78c',
-    14 => '7af3c0004677d85f9ee5e085b849e843',
-    15 => 'c91a9a521828a6ff0f2e735ee2bf6d89',
-    16 => '70fe86c85bb711721150bb931f43a9d1',
-    17 => '5154a90ee23c64c91c7be9ad90bc5508',
-    18 => '2823d82c62509bab11bdc65346beedad',
-    19 => 'd036530442260af262267ba17b93eb00',
-    20 => 'fc36d069a3e848e6b1186cfd46fe140a',
-    21 => '2c4d1b361b6531107ca03db56d15f30d',
-    22 => 'a2538d5a73e0094197a967e1b88f92ce',
-    23 => '057215dce5e2805e212e537fc40461bb',
-    24 => '4824d112d1cdcd50b8afed38666b4d80',
-    25 => '53c3653ee3a1e7d2cdfc8757a0b6654a',
-    26 => '0ab7789ce3de3c67c8672ef38a2d4b4a',
-    27 => '829f9a6cda1e1f241661ade63442c3e2',
-    28 => '8995069bbcc70b89a90e37770a2b09a4',
+     1 => '760b0cebc2fe1116f491642262161ba4',
+     2 => '598411eec361ec88f0a17111d6ce4de8',
+     3 => '92145bf26a1290138f4d79d7beb799af',
+     4 => '61149e8b049f0fcbeb4e398dd838b35f',
+     5 => '00c80aad886547546318c0075b69bc55',
+     6 => 'a4146e2c86b4ed01092b0a663631df43',
+     7 => 'ff468c861070fb265c706f2d7a61afb4',
+     8 => '090fce980f9ddd6803a27db027b68eae',
+     9 => '010424c2026ef5c2021de8f50c8ab81a',
+    10 => 'd1d75832d7138986b5ab1875f50e0b16',
+    11 => '926c9b1830722e86ec7aabf19e1adde0',
+    12 => '366e3d1a0d9993b865039677fdbf1591',
+    13 => '36d8788cc3389fece87c711f71e89ab5',
+    14 => '6d2dfb997296fe6427efd63df3fd1892',
+    15 => '4a2db90439304333fcd44140f965b341',
+    16 => 'c6f3d7eab9ae8d4138966f3d9291d3bd',
+    17 => '38196f284b935a049a1e23a08c6bbf84',
+    18 => '87568b4081a395cd2a99d0520f2c6cb3',
+    19 => 'cdeb0f82dc78126ba6b769753e7f5f11',
+    20 => '95fa3275fc8c463bf61138c16a8289d9',
+    21 => 'dc9905e71662316b10e85c1e1bd5b761',
+    22 => '65780add694140e49c8e5033d6246110',
+    23 => 'ef4585ba080417a9b995ea99edae0ebb',
+    24 => '24b4b1f2a898486aa8dca0d48d9ff5ab',
+    25 => '52ba8a2f00b376ab28f75be22ce7756b',
+    26 => 'accbb79bf4c6c11c2738caac1bbbe596',
+    27 => '843ca8d9671abd523bab5dce42a19fed',
+    28 => 'cb8c94f1d9e2104033bc55b6200490f1',
 );
 
 #-------------------------------------------------------------------------------------
@@ -8247,6 +8284,14 @@ sub test_value_checkers {
 }
 
 sub test_formatting {
+    # tick labels: plain numbers, or one power of ten for a whole axis
+    check_function( 'tick_labels',
+        [ [ 0, 5000, 10000 ],     [ '(0)', '(5000)', '(10000)' ] ],
+        [ [ 0, 0.0005, 0.001 ],   [ '(0)', '(0.0005)', '(0.001)' ] ],
+        [ [ 0, 5e-7, 1e-6, 1.5e-6 ], [ '(0)', '[(0.5) (-6)]', '[(1) (-6)]', '[(1.5) (-6)]' ] ],
+        [ [ -2e6, 0, 2e6 ],       [ '[(-2) (6)]', '(0)', '[(2) (6)]' ] ],
+        [ [ 0 ],                  ['(0)'] ],
+    );
     check_function( 'strip_file_suffix',
         [ ['a.pdf'],     ['a'] ],
         [ ['a.eps'],     ['a'] ],

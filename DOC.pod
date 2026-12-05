@@ -800,7 +800,8 @@ B<-xlabel> I<'the x label'>
 set the string used as the x-axis label.
 
 B<-ylabel> I<'the y label'>
-set the string used as the y-axis label.
+set the string used as the y-axis label. It is placed left of the tick labels, moved further left
+if they are wide.
 
 B<-keylabel> I<'the key label'>
 set a label for the color key, such as the quantity shown and its units
@@ -958,7 +959,10 @@ B<-axis> B<-noaxis>
 (default)  draw both x and y axis, or neither
 
 B<-ticks> B<-noticks>
-Draw tick marks on all four sides of the frame (default set)
+Draw tick marks on all four sides of the frame (default set). Tick labels
+for very large or very small coordinates (100000 and up, or under 0.001) are
+written in scientific notation, with one power of ten for each axis, as in
+0.5x10^-6, 1x10^-6.
 
 B<-ticksl> B<-noticksl>
 Draw tick marks on left side of frame

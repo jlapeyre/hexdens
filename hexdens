@@ -8387,7 +8387,7 @@ sub test_data_formats {
 
     # A header line is skipped; later lines that are not data are reported.
     spew( "$dir/header.dat", "x y value\n" . join( '', @three ) );
-    my ( $st, $out, $err ) = run_hexdens( $dir, '-ps', '-nokey', 'header.dat' );
+    ( $st, $out, $err ) = run_hexdens( $dir, '-ps', '-nokey', 'header.dat' );
     is( ps_md5("$dir/header.dat.ps"), $three, 'a header line is skipped' );
     is( $err, '', 'a header line is skipped quietly' );
     spew( "$dir/bad.dat", join( '', @three[ 0 .. 2 ], "1 2 nan\n", @three[ 3 .. $#three ] ) );

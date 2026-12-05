@@ -47,7 +47,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.46 --  create density plots on a triangular or square lattice
+B<hexdens> v0.47 --  create density plots on a triangular or square lattice
 as pdf, png, svg, eps or PostScript.
 
 =head1  SYNOPSIS
@@ -254,18 +254,20 @@ C<plot 'filename'>, but it will not re-read the data.
 
 =item B<save> I<configfile>
 
-Save the current plotting options to the file I<configfile> or
-'save.hexdens' if I<configfile> is omitted. This
-saves the options that are currently set. When starting a new hexdens
-session, the command B<load> will restore the saved parameter
-settings. There is no 'save'
-command for the plot itself, as it always written to a file.
+Save the current plot settings to the file I<configfile>, or to
+F<save.hexdens> if I<configfile> is omitted. This includes the settings that
+are only set in F<.hexdens> or with Perl (such as C<$Hexdens::KeySepGray>), the
+marks and the input and output file names. Settings for this computer, such as
+the viewer and ghostscript programs and their options, are not saved; they
+belong in F<.hexdens>. The command B<load> restores the settings, in this
+session or a later one. There is no 'save' command for the plot itself, as it
+is always written to a file.
 
 =item B<load> I<configfile>
 
-Load saved plotting options from the file I<configfile> or 'save.hexdens' if I<configfile> is omitted.
-If the default filename for saved parameters 'save.hexdens' is found when hexdens starts, then
-it will be loaded automatically.
+Load the settings saved with B<save> from the file I<configfile>, or from
+F<save.hexdens> if I<configfile> is omitted. They replace the current settings.
+F<save.hexdens> is not loaded automatically when hexdens starts.
 
 =item B<textdoc>
 
@@ -615,8 +617,8 @@ in this order. Use B<-v> to see the messages of the programs used.
 B<-paramfile>
 write parameter startup file template to the file .hexdens
 This template can be edited. If present, it will be read before
-processing command line arguments. Currently only works from command
-line; not in interactive mode. See also the  B<save> command, which
+processing command line arguments. It works only on the command
+line, not in interactive mode. See also the  B<save> command, which
 is a newer method to store preferred parameter values in a file.
 The option B<-paramfile> differs from B<save> in that the former
 writes a copy of the default parameters, whereas the latter writes the
@@ -1200,11 +1202,10 @@ example C<$Viewer = 'zathura';>); it is read before F<.hexdens>, which can
 override it.
 In summary, parameters are set in this order: 1) internal (default) parameters,
 2) parameters in F<~/.hexdens>, 3) parameters in F<.hexdens>, 4) parameters in
-F<infilename.p>, 5) parameters in F<save.hexdens> (saved with the B<save> command),
-6) parameters given on the command line, 7) parameters set interactively.
-In this list, settings with higher numbers override
-settings with lower numbers. In addition, the command B<load> can be used at anytime interactively
-to restore parameters settings that were saved with B<save> F<FILENAME>.
+F<infilename.p>, 5) parameters given on the command line, 6) parameters set
+interactively. In this list, settings with higher numbers override settings
+with lower numbers. In addition, the command B<load> can be used at any time
+interactively to restore the settings saved with B<save> F<FILENAME>.
 
 On exiting hexdens normally the interactive command history is automatically saved
 (by gnu readline). The history will be read the next time hexdens is started so that

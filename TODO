@@ -1,3 +1,1 @@
-* saving and restoring not complete.
-
 * optionally doing the /pd postscript routine in perl might make rendering to pdf faster.

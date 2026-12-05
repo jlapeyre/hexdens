@@ -1016,7 +1016,7 @@ input filenames. This is intended for interactive use. But the B<plot>
 command also can set the input filename.
 
 B<-display> B<-nodisplay>
-Show plots in an external viewer, chosen with B<-viewer>. With xpdf, plots are
+Show plots in an external viewer, chosen with B<-viewer>. B<-viewer> turns this on. With xpdf, plots are
 shown in one window (or a new window for each plot if B<holdview> is unset).
 Other viewers are started once for each plot file and show the plot again
 when it is rewritten; with B<holdview>, the previous viewer is closed when
@@ -1042,8 +1042,9 @@ plots are shown with xdg-open or open when they are installed, since pdf
 viewers can't show them. To use one viewer every time you run hexdens in a
 directory, put C<$Viewer = 'zathura';> in F<.hexdens> there.
 
-Plots are shown in interactive mode, with B<-demo>, and with B<-display>;
-B<-viewer> alone does not show a plot from the command line.
+Giving B<-viewer> also turns on B<-display>, so C<hexdens -viewer zathura data.dat>
+writes the plot and shows it. (Plots are also shown in interactive mode and
+with B<-demo>.)
 
 B<-viewerscale> I<SCALE>
 If using gv as a viewer, scale (that is, magnify) the viewing area by
@@ -3419,6 +3420,8 @@ EOSHH
             $DoAllExamples = $h->{demo};
             $Display = TRUE unless exists $h->{nodisplay};    # the demo is for viewing
         }
+        # choosing a viewer means showing the plots
+        $Display = TRUE if exists $h->{viewer} and not exists $h->{nodisplay};
         if ( exists $h->{nodisplay} ) {
             $Display = FALSE;
         }
@@ -7826,8 +7829,10 @@ sub xpdf_major_version {
 # so the file is opened with openFile(), and the window is raised.
 sub show_plot_xpdf {
     my ( $xpdf, $file, $new ) = @_;
+    my $fresh;    # a new xpdf window
     if ( not defined $XpdfServerId or !$HoldView or $new ) {
         $XpdfServerId = $$ . ( $XpdfServerCount++ ? "-$XpdfServerCount" : '' );
+        $fresh = 1;
     }
     my $opts = $XpdfOpts;
     $opts =~ s/\%pid/$XpdfServerId/;
@@ -7835,8 +7840,9 @@ sub show_plot_xpdf {
     if ( xpdf_major_version($xpdf) >= 4 and $opts =~ /(?:^|\s)-remote\s+(\S+)/ ) {
         my $server = $1;
         $opts =~ s/(?:^|\s)-remote\s+\S+/ /;
+        # xpdf 4 opens with a sidebar of thumbnails; close it in a new window
         start_viewer( $xpdf, split( ' ', $opts ), '-remote', $server,
-            'openFile(' . File::Spec->rel2abs($file) . ')', 'raise' );
+            'openFile(' . File::Spec->rel2abs($file) . ')', ( $fresh ? 'closeSidebar' : () ), 'raise' );
         return;
     }
     start_viewer( $xpdf, @opts, $file );
@@ -8539,7 +8545,8 @@ EOF2
     is_deeply( $calls, [ 'gv start tr1.dat.pdf', 'gv reload' ], 'gv: replot reloads the same gv' );
 
     ( $st, $calls ) = $view->("plot tr1.dat\nreplot\n");
-    is_deeply( $calls, [ ("xpdf -z page -aaVector no -remote SERV openFile($dir/tr1.dat.pdf) raise") x 2 ],
+    is_deeply( $calls, [ "xpdf -z page -aaVector no -remote SERV openFile($dir/tr1.dat.pdf) closeSidebar raise",
+            "xpdf -z page -aaVector no -remote SERV openFile($dir/tr1.dat.pdf) raise" ],
         'xpdf 4: replot opens the plot in the same xpdf window and raises it' );
 
     ( $st, $calls ) = $view->("unset holdview\nplot tr1.dat\nreplot\n");
@@ -8616,6 +8623,12 @@ EOF
     kill 'TERM', split /\n/, slurp("$dir/gv.pids") // '';
     select( undef, undef, undef, 0.3 );    # let it log that it closed
     unlink $log;
+    run_hexdens( $dir, '-viewer', "$dir/bin/fakeview", '-tri', 'tr1.dat' );
+    select( undef, undef, undef, 0.5 );
+    is( slurp($log), "fakeview tr1.dat.pdf\n", '-viewer turns on display' );
+    kill 'TERM', split /\n/, slurp("$dir/gv.pids") // '';
+    select( undef, undef, undef, 0.3 );
+    unlink $log, "$dir/gv.pids";
     unlink "$dir/gv.pids";
 
     unlink "$dir/bin/zathura";

@@ -798,6 +798,11 @@ set the string used as the x-axis label.
 B<-ylabel> I<'the y label'>
 set the string used as the y-axis label.
 
+B<-keylabel> I<'the key label'>
+set a label for the color key, such as the quantity shown and its units
+(C<-keylabel 'Temperature (K)'>). It is drawn rotated, to the right of the
+key. It may use the same font and script commands as the title.
+
 B<-rotylabel>, B<-norotylabel>
 (default) Rotate (or not) the y-axis label by 90 degrees
 

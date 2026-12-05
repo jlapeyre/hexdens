@@ -826,6 +826,11 @@ set the string used as the x-axis label.
 B<-ylabel> I<'the y label'>
 set the string used as the y-axis label.
 
+B<-keylabel> I<'the key label'>
+set a label for the color key, such as the quantity shown and its units
+(C<-keylabel 'Temperature (K)'>). It is drawn rotated, to the right of the
+key. It may use the same font and script commands as the title.
+
 B<-rotylabel>, B<-norotylabel>
 (default) Rotate (or not) the y-axis label by 90 degrees
 
@@ -1740,7 +1745,7 @@ our (
     $PlotWidth,    $AspectRatio,  $LandScape,     $Xmin,           $Xmax,
     $Ymin,         $Ymax,         $XTickStart,    $XTickInt,       $YTickStart,
     $YTickInt,     $ZeroAbs,      $Pow2Eps,       @MagicIntervals, @Divisions,
-    $ColorMap,     $Hue,          $XLabel,        $YLabel,
+    $ColorMap,     $Hue,          $XLabel,        $YLabel,     $KeyLabel,
     $RotateYLabel, $Title,        $TitleYOffset,  $TitleXOffset,
     $LBound,       $HBound,       $TickInterval,  $NumberOfSides,
     $AutoLength,   $LengthOfSide, $XLengthOfSide, $YLengthOfSide,
@@ -1859,6 +1864,7 @@ $ColorMap = 'hue';
 # the manual.
 $XLabel = '';
 $YLabel = '';
+$KeyLabel = '';    # label for the color key, such as the quantity and its units
 $Title = '';
 # Distance from plot border to title as fraction of plot height
 $TitleYOffset = 0.07;
@@ -2378,6 +2384,7 @@ EOSHH
         'latexnumbers!', 'latexrun!',
         'dotfortimes!',
         'colormap=s',
+        'keylabel=s',
         'cmhue', 'aspectratio=f',
         'bbpad=i',       'subscale=f',   'supscale=f',     'ssupscale=f',
         'buf=f',         'saturation=f', 'brightness=f',   'hue=f',
@@ -2612,6 +2619,7 @@ EOSHH
         titlexoffset => { VAR => 'TitleXOffset', OPTVAL => 1, CHK => 'float' },
         xlabel => { VAR => 'XLabel', OPTVAL => 1, VALTYPE => 'string' },
         ylabel => { VAR => 'YLabel', OPTVAL => 1, VALTYPE => 'string' },
+        keylabel => { VAR => 'KeyLabel', OPTVAL => 1, VALTYPE => 'string' },
         rotylabel => { VAR => 'RotateYLabel', VAL => 1, VALTYPE => 'bool' },
         xlabelxoffset =>
           { VAR => 'XLabelXOffset', OPTVAL => 1, CHK => 'float' },
@@ -4985,7 +4993,8 @@ sub make_key_color_boxes {
         $kb[$i] = inv_norm_power( $kb[$i] ) if uses_power_norming();
         $kb[$i] = inv_norm_linear( $kb[$i] ) if $ShowNormalized != 1;
     }
-    $s = "gsave\n";
+    # keylabelright: the right end of the widest number, for the key label
+    $s = "gsave\n/keylabelright keyxpos keywidth add def\n";
     for my $i ( 0 .. $NumKeyBars - 1 ) {
         $val = '';
 
@@ -4994,7 +5003,7 @@ sub make_key_color_boxes {
         # To move text left side of key, we need to know its width.
         # For this, we need a routine like drawscinot that computes the
         # text width and pushes it on the stack.
-        $s .= <<"EOK"
+        $s .= <<"EOK";
  keyxpos keyypos $i keybarheight mul add moveto
  0 keybarheight rlineto
  keywidth 0 rlineto
@@ -5011,6 +5020,8 @@ sub make_key_color_boxes {
  0 setgray
  $val
 EOK
+        $s .= " currentpoint pop dup keylabelright gt { /keylabelright exch def } { pop } ifelse\n"
+          if $val ne '';
     }
     $s .= "grestore\n";
     return $s;
@@ -6358,7 +6369,7 @@ sub choose_file_dialog {
 
     my (
         $prolog, $data,  $yticks, $xticks, $title,
-        $axes,   $marks, $xlabel, $ylabel
+        $axes,   $marks, $xlabel, $ylabel, $keylabel
     ) = ( '', '', '', '', '', '', '', '', '', '' );
 
     # These postscript commands are interspersed in the prolog.
@@ -6400,6 +6411,12 @@ sub choose_file_dialog {
         $title  = make_title() if defined $Title and $Title ne '';
         $axes   = draw_axes();
         $marks  = draw_marks();
+        # Key label: rotated, centered on the key, half a character to the right
+        # of its widest number (keylabelright is set when the key is drawn).
+        $keylabel = '';
+        $keylabel = print_to_left_rot( 'keyypos keyheight 2 div add',
+            'keylabelright keyfontheight 3 mul add', $KeyLabel )
+          if $KeyLabel ne '' and $DrawKey and !$HaveTwoColData;
         $xlabel = '';
         my $sh = $XLabelXOffset;
         $xlabel =
@@ -6445,6 +6462,7 @@ $xlabel
 $ylabel
 $marks
 $drawkey_com
+$keylabel
 $header->{showpage}
 %%EOF
 EPS
@@ -7150,6 +7168,7 @@ $colormap_table% Fill the polygon. Also stroke its outline in the same color, se
   $ExponentScale $ExponentScale scale
   exponent show
   grestore
+  exponent stringwidth pop $ExponentScale mul 0 rmoveto  % current point after the exponent
 } def
 
 # This draws the same but with a dot for multiplication.
@@ -7176,6 +7195,7 @@ $colormap_table% Fill the polygon. Also stroke its outline in the same color, se
   $ExponentScale $ExponentScale scale
   exponent show
   grestore
+  exponent stringwidth pop $ExponentScale mul 0 rmoveto  % current point after the exponent
 } def
 
 /keywidth $KeyWidth bw  def
@@ -7961,33 +7981,33 @@ our $TODO;
 my $Script = File::Spec->rel2abs($Hexdens::ScriptName);
 
 my %ExampleMD5 = (
-     1 => '9b7085576e78cef0406f920a548185d5',
-     2 => '9679a0db62da5a7445d5a2160c8452f2',
-     3 => '1caff2e1b610347852ac321a199b6bb5',
-     4 => 'c0c1277aebb0208108dfb3a770da013c',
-     5 => 'a910c798106a231d6f5eb36aa2f62ba2',
-     6 => '45e607ae51862673d5554a7ea05d4938',
-     7 => 'e33d5b2e053b266614058852c70d2684',
-     8 => '834120558a6f943699e69c42e0f1a4e8',
-     9 => '4bba863a569cd612ab5fe014c7de2a19',
-    10 => 'c4f7d239048d87250c57a9353f042144',
-    11 => '405d621d18b60d05da0e0843f45a2ef9',
-    12 => '588e878bb7317265507080b66e5e8cc1',
-    13 => '7975eb5f1fccde3a85c493b121b12878',
-    14 => 'b77770b3fd5f1dfec0fac8a74a27ab8c',
-    15 => '9f36ee5795d7fbad26f703b565a1e060',
-    16 => 'bf19b17dadd76cac8fc248e71ca95f7a',
-    17 => 'ca66c597400a301f06e87fb9bad9aad7',
-    18 => 'd02fdfcef6d8e5420db3235826081676',
-    19 => '1e55c270249a906d702347c007f4f711',
-    20 => '50e0a25cb1533adc85deb55622880615',
-    21 => 'b45d4740b2dc7f95b7016832d4fc9eee',
-    22 => 'e31b858cf7e8b7aa461cf7e0433dacb4',
-    23 => '3ac5f932ef1b11d98928512231f032e9',
-    24 => 'e13524ff10c03db0c770cfea7ecc1210',
-    25 => 'c31264679c1b303546db1ec519d00fd9',
-    26 => 'bcd6028ee7aa2c9bf636aa9c50f58ac4',
-    27 => '83ed3ea5c4d1a1bd1842a9022252ea0a',
+     1 => 'd1754bc5c96ebc65ed849b2c7fc43908',
+     2 => '5e360e34929525783b190a14e1c3bc4b',
+     3 => 'a721bd34e7d235757512f1a833bdbcf6',
+     4 => 'b3231755008801bd018753afc4fa3823',
+     5 => 'a0eddaf4e9b9a7d42446ce1b4063d68b',
+     6 => 'aac3326d96f13b8a1ff270fddf5a24bb',
+     7 => 'bd82e9c581eb33d4e380b66711ca82c6',
+     8 => 'e8bc4c4cb9b3b0e4ff9620bf927d5388',
+     9 => '15edf7ca8c928c093eeb1df717399bf5',
+    10 => '6bbeab4d32ac82f2d126aa2e49da415d',
+    11 => '2557e6c3f28449c123f20bb313d6d603',
+    12 => '10ea3f5fad2ef4c59c4a3040eb3d1041',
+    13 => 'e8bfc632552cabbfee0b7d5dab3d8cb7',
+    14 => 'd1be20772a39341b2d0a7558a7e58aaa',
+    15 => '12d0fdbbc44c86327e4e4b5e0708e0ca',
+    16 => '830e290c45ac75d0f23bc929ac36e928',
+    17 => '9afcbf2549bb08a5e2b6da0ae3a265d0',
+    18 => 'be3e66547e5a53ec3fef241ab2214c17',
+    19 => 'd94f667f6d9c4e88c60ef7e5e0682ced',
+    20 => 'e79534487ab34c2e3bd073288377a427',
+    21 => '34db36213d105fa111a4e0b47c33cde7',
+    22 => 'a2538d5a73e0094197a967e1b88f92ce',
+    23 => '057215dce5e2805e212e537fc40461bb',
+    24 => 'd802a8ad17433ce567c10d91595cd1d4',
+    25 => 'd63407b41ac84680cbc2cbe391496f2a',
+    26 => '0ab7789ce3de3c67c8672ef38a2d4b4a',
+    27 => '829f9a6cda1e1f241661ade63442c3e2',
 );
 
 #-------------------------------------------------------------------------------------
@@ -8603,6 +8623,12 @@ sub test_colormaps {
     like( slurp("$dir/v.ps") // '', qr/% color map viridis/, 'a color map name can be shortened' );
     my ( $st, $out, $err ) = run_hexdens( $dir, '-ps', '-colormap', 'bogus', 'd.dat' );
     like( $err, qr/Unknown color map 'bogus'/, 'unknown color map is reported' );
+    run_hexdens( $dir, '-ps', '-keylabel', q{'Speed (m/s)'}, '-outfile', 'kl', 'd.dat' );
+    $ps = slurp("$dir/kl.ps") // '';
+    like( $ps, qr{\(Speed \\\(m/s\\\)\) show}, 'key label drawn' );
+    like( $ps, qr/^keylabelright .* moveto\n90 rotate/m, 'key label is rotated, right of the key' );
+    run_hexdens( $dir, '-ps', '-keylabel', 'Speed', '-nokey', '-outfile', 'nk', 'd.dat' );
+    unlike( slurp("$dir/nk.ps") // '', qr/\(Speed\)/, 'no key label without a key' );
 }
 
 sub test_ghostscript {

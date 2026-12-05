@@ -4,6 +4,22 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.47 (2026-12-05)
+
+Saving and restoring.
+
+* `save` writes every plot setting. Settings that only `.hexdens` or Perl can
+  set (`$KeySepGray`, the `NumberPoly` formats, `$TickInterval`,
+  `@MagicIntervals` and others) were not saved, so `load` did not restore
+  them. Settings for the computer (viewer and ghostscript programs and their
+  options) are not saved; they belong in `.hexdens`.
+* `load` printed the font name.
+* `set demo` and `set paramfile` are no longer settings (they are not offered
+  by tab completion); `set` reports options that are not settings instead of
+  ignoring them.
+* The docs said `save.hexdens` is loaded when hexdens starts; it is not (that
+  was switched off long ago). Use `load`.
+
 ## 0.46 (2026-12-05)
 
 Tab completion (with Term::ReadLine::Gnu).

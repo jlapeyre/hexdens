@@ -4577,7 +4577,6 @@ sub do_example {
     print "$com\n";
     verbosesys $com;
     $LastOutfile = $outbase;
-    print "ex " . ( $n + 1 ) . ": plot file $LastOutfile\n";
     show_plot($LastOutfile) if $view;
 }
 
@@ -6730,6 +6729,7 @@ WHITEEOL
     }
     unlink("$files->{ps}.tmp");
     $LastOutfile = $outfile;
+    print "Wrote $outfile\n" if defined $outfile and -e $outfile;
 
     # end of program
 }

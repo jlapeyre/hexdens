@@ -6635,6 +6635,8 @@ $landscape_com
 % points (natural ps units), and framewidth is in physical (data)
 % units. We will rescale so that ps units are physical units
 /polyscale plotwidth framewidth div  def
+/seamwidth 0.3 polyscale div def    % 0.3 point, in plot units
+/seammatrix matrix def
 
 % looks like plotheight is not used
 /plotheight ybhi yblo  sub  xbhi xblo sub div
@@ -6683,9 +6685,12 @@ $font_declarations_com
 /st  3 sqrt def
 
 % choose one of setgray or sethsbcolor
+% Fill the polygon. Also stroke its outline in the same color, seamwidth
+% wide, so that renderers that anti-alias leave no light seams between tiles.
 /polyfill {
     $set_color
-    fill
+    gsave fill grestore
+    gsave seammatrix setmatrix seamwidth setlinewidth stroke grestore
 } bind def
 
 
@@ -6731,6 +6736,7 @@ $font_declarations_com
     gsave
     newpath
     pcx pcy moveto % move to center of poly
+    seammatrix currentmatrix pop    % plot units, for the seam stroke
     xpolysidelength ypolysidelength  scale
     polyrotation rotate
     whichpoly  % add poly sides to path
@@ -7873,30 +7879,30 @@ our $TODO;
 my $Script = File::Spec->rel2abs($Hexdens::ScriptName);
 
 my %ExampleMD5 = (
-     1 => '3392d0380f4cc6918944055e49b6c082',
-     2 => '8cb733daedd1b26773f8e9275b5a915f',
-     3 => 'd867fc76cff3712fbbb1be5727baf124',
-     4 => '8cd16fbed5d5e868ca9c8a700199e486',
-     5 => '9588749cae0ca2465c21bc00871114d3',
-     6 => 'e04ca4dca66df45f4f24611f18479418',
-     7 => '135e461c4efff6921203c264f0144d62',
-     8 => '477985d3f53101bc7ad71a7a5ce7f719',
-     9 => '062cc4725b1a45a7d4fa6afe7f67dd11',
-    10 => 'd33752c5e403a117f1a1d4b08a8ad41b',
-    11 => '7737e031d405d0b8118b4b6133588550',
-    12 => '2a1c546b260335cfe292dcd4c33601ab',
-    13 => '59de268257df86da030c0bc5890ffde8',
-    14 => '4c1fb332a3847b040f8d6b5b1de85bf4',
-    15 => '3bc8674bac6be0c71b391863257dc8d5',
-    16 => 'cfa50ada2e6c7fc919e81c94347b458e',
-    17 => '1aec2cace3cd5b239946dd2139f92f68',
-    18 => '54a28b30f001a2a3586dfab7c377fb80',
-    19 => 'b1b87ea5546c47906cc595c0653a56d2',
-    20 => 'bf9f9aaa59d449733d84c30df2cdf3bf',
-    21 => '49bd671ac36c65012d7119afa9d4bc12',
-    22 => '1d44ff970d135fb9161f23348c1db4c1',
-    23 => 'bd00bf90b4a33bf4ba30abdcc11c02ac',
-    24 => 'c3cbd635d0f6f0c7b0bdd3d53ce8e94e',
+     1 => 'be9da508beaf086c32091d5dd1c764b7',
+     2 => 'e260bf02d7b76d1b76482cc6c83c9e2b',
+     3 => 'b0c7ec0a1edc579bd63f3c40055b2870',
+     4 => 'e12e5c7aee9d3dab5e745616bc789a38',
+     5 => '487547e4ca91aa379f2b8157174213bc',
+     6 => 'ba95bd6ce8f01a5605a0cdfe53356865',
+     7 => '15b98d849075eb5a643f2144dd419caa',
+     8 => '5abb601cd396822efb9fba22b135dcad',
+     9 => '4a247e6d2f86f0dbdeaec71474e9f0ec',
+    10 => 'd499aecce3e3edcba3d35e4aa2346f87',
+    11 => '8c7f1375c9c2732494da3458dab52346',
+    12 => '8e39d005d79acd83e836ecd007af8188',
+    13 => '8fc9f93e3aab3033c3b412687c38d6df',
+    14 => '157e857f87ec0d7a9c1990b6a95b553e',
+    15 => '4d975a285ea475ab249a03e2e19e7ff6',
+    16 => 'e756f03f9ccfdc23c9ebc3e182e98e8a',
+    17 => 'eb9c44987653f2b5f803adef6dbc74b6',
+    18 => '8b8b378be3aaa11a8b5344ee79c65c3d',
+    19 => '5e90cc1caf3532bddf88a44fbff53f7f',
+    20 => '7d181a7886925a53be35c7dde8782636',
+    21 => '363527f2c74fc22a3997cff784bea356',
+    22 => 'fc949143d0389de7c25bfbca4ebe6dbe',
+    23 => '15403b333c4b4b0599e66f22a086ba8d',
+    24 => 'ec7086533c7e396c765c79d8be28a562',
 );
 
 #-------------------------------------------------------------------------------------

@@ -3514,7 +3514,11 @@ sub show_short_help {
 sub show_man_page {
     my $res = `pod2man --help 2>&1 `;
     if ( defined $res and $res =~ /Usage/ ) {
-        verbosesys "pod2man $ScriptName | man -l - ";
+        # man -l (read a page from a file) is not available everywhere, e.g. macOS;
+        # then show plain text with the pager.
+        my $pager = $ENV{PAGER} || 'less';
+        system("pod2man \"$ScriptName\" | man -l - 2>/dev/null") == 0
+          or system("pod2text \"$ScriptName\" | $pager");
         iexit(0);
     }
     else {

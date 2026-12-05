@@ -705,9 +705,10 @@ people with color blindness and when printed in grayscale. B<cividis> is
 designed specifically for color vision deficiency. B<viridis> is a good choice
 for most plots. B<rdbu> is a diverging map, blue through white to red
 (color-blind safe), for data where zero, or the middle, matters, such as
-differences. With B<rdbu>, if the data has both signs the color range is made
-symmetric about zero, so that white is zero, and values are not raised to a
-power (B<-usepower> has no effect). These four come from matplotlib (rdbu is
+differences. With B<rdbu> white is zero: the color range is made symmetric
+about zero, so data that is all positive is shown in reds and data that is all
+negative in blues. Values are not raised to a power (B<-usepower> has no
+effect). These four come from matplotlib (rdbu is
 its RdBu_r, from ColorBrewer). B<-cmlo> and B<-cmhi> do not apply to them.
 
 B<-listcolormaps>

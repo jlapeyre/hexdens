@@ -734,9 +734,10 @@ people with color blindness and when printed in grayscale. B<cividis> is
 designed specifically for color vision deficiency. B<viridis> is a good choice
 for most plots. B<rdbu> is a diverging map, blue through white to red
 (color-blind safe), for data where zero, or the middle, matters, such as
-differences. With B<rdbu>, if the data has both signs the color range is made
-symmetric about zero, so that white is zero, and values are not raised to a
-power (B<-usepower> has no effect). These four come from matplotlib (rdbu is
+differences. With B<rdbu> white is zero: the color range is made symmetric
+about zero, so data that is all positive is shown in reds and data that is all
+negative in blues. Values are not raised to a power (B<-usepower> has no
+effect). These four come from matplotlib (rdbu is
 its RdBu_r, from ColorBrewer). B<-cmlo> and B<-cmhi> do not apply to them.
 
 B<-listcolormaps>
@@ -4323,12 +4324,24 @@ sub process_data_file_line {
     }
 
     # The range of values mapped to the color map. For a diverging color map
-    # it is symmetric about zero if the data spans zero, so zero is the middle.
+    # it is symmetric about zero, so zero is the middle (white): data of one
+    # sign uses only half of the map.
     sub color_range {
-        return ( $min_v, $max_v )
-          unless is_diverging_colormap() and $min_v < 0 and $max_v > 0;
-        my $m = -$min_v > $max_v ? -$min_v : $max_v;
+        return ( $min_v, $max_v ) unless is_diverging_colormap();
+        my $m = abs($min_v) > abs($max_v) ? abs($min_v) : abs($max_v);
         return ( -$m, $m );
+    }
+
+    # Data far from zero uses only a sliver of a diverging map, and looks
+    # nearly uniform. Say so.
+    sub warn_if_little_color {
+        my ( $lo, $hi ) = color_range();
+        return unless is_diverging_colormap() and $hi > $lo;
+        my $used = ( $max_v - $min_v ) / ( $hi - $lo );
+        return if $used >= 0.1;
+        hwarn( sprintf( "With color map '%s' white is zero, and the data (%g to %g) is far from zero,\n"
+              . "so it uses only %.0f%% of the colors and will look nearly uniform. Use a\n"
+              . "color map such as viridis for data like this.", $ColorMap, $min_v, $max_v, 100 * $used ) );
     }
 
     sub norm_linear {
@@ -4337,6 +4350,7 @@ sub process_data_file_line {
             herror( "Zero range in data values!");
 	    return FALSE;
         }
+        warn_if_little_color();
         for my $i ( 0 .. $#Xs ) {
             $b[$i] = ( $V[$i] - $lo ) / ( $hi - $lo );
             $nlin[$i] = $b[$i];
@@ -8777,6 +8791,13 @@ sub test_colormaps {
     is_deeply( $labels->('pow.ps'), [qw(-1.00 0.00 3.00)], 'key labels follow the power with power norming' );
     run_hexdens( $dir, '-ps', '-keylabelskip', 16, '-colormap', 'rdbu', '-usepower', '-outfile', 'div', 'd.dat' );
     is_deeply( $labels->('div.ps'), [qw(-3.00 0.00 3.00)], 'rdbu: range symmetric about zero, linear' );
+    spew( "$dir/pos.dat", join '', map { my $x = $_; map { "$x $_ " . ( 1 + ( $x + 5 * $_ ) / 12 ) . "\n" } 0 .. 4 } 0 .. 4 );
+    my ( undef, undef, $poserr ) = run_hexdens( $dir, '-ps', '-keylabelskip', 16, '-colormap', 'rdbu', '-outfile', 'pos', 'pos.dat' );
+    is_deeply( $labels->('pos.ps'), [qw(-3.00 0.00 3.00)], 'rdbu: positive data, white is still zero' );
+    is( $poserr, '', 'rdbu: no warning when the data uses enough of the map' );
+    spew( "$dir/far.dat", join '', map { my $x = $_; map { "$x $_ " . ( 100 + $x + $_ ) . "\n" } 0 .. 4 } 0 .. 4 );
+    ( undef, undef, my $farerr ) = run_hexdens( $dir, '-ps', '-colormap', 'rdbu', 'far.dat' );
+    like( $farerr, qr/far from zero.*nearly uniform/s, 'rdbu: data far from zero is warned about' );
     my $ps = slurp("$dir/div.ps") // '';
     like( $ps, qr/^\/cmn 33 def$/m, 'table color map written' );
     like( slurp("$dir/lin.ps") // '', qr/% color map viridis/, 'viridis is the default color map' );

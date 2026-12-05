@@ -2986,6 +2986,7 @@ EOSHH
         $fname = 'save.hexdens' unless defined $fname and not $fname =~ /^\s*$/;
         load_param_file($fname);
         choose_font_names($Font) if defined $Font;
+        return;    # the shell prints a value that is returned
     }
 
     # print all parameters, optionally, those matching $pat

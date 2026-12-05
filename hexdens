@@ -6694,15 +6694,6 @@ $font_declarations_com
 } bind def
 
 
-/Spolystfill {
-    gsave
-    currentpoint translate
-    $set_color
-    hexpoly ufill
-    0 setgray
-    hexpoly ustroke
-    grestore
-} bind  def
 
 /polystfill {
     gsave
@@ -6713,20 +6704,6 @@ $font_declarations_com
 } bind  def
 
 
-% This draws the polygon
-% not used apparantly
-/Spd {
-    /pcy exch def
-    /pcx exch def
-    gsave
-    newpath
-    pcx pcy moveto % move to center of poly
-    polysidelength polysidelength  scale
-    polyrotation rotate
-    polypaint
-    grestore
-    $trihex_com
-} def
 
 % This draws the polygon
 % This is the favored routine.
@@ -6746,12 +6723,6 @@ $font_declarations_com
     $trihex_com
 } def
 
-/pdnsci {
-  /polycy exch def
-  /polycx exch def
-  polycx polycy pd
-  polycx polycy numberpolysci % pop 2
-} def
 
 /pdnfl {
   /polycy exch def
@@ -6794,30 +6765,7 @@ $font_declarations_com
  grestore
 }def
 
-/numberpolysci {
- gsave
- moveto
- exch
- dup
- stringwidth pop
- div 2 neg 0 rmoveto
- 0 setgray
- exch
- drawscinot
- grestore
-}def
 
-/Shexpoly {
-    ucache
-    -1 -$square_root_of_three 1 $square_root_of_three setbbox
-    0 0 moveto
-    .5 $square_root_of_three rmoveto
-    .5 -$square_root_of_three  rlineto
-    -.5 -$square_root_of_three  rlineto
-    -1  0  rlineto
-    -.5 $square_root_of_three rlineto
-    .5  $square_root_of_three rlineto
-} cvlit def
 
 
 /hexpoly {
@@ -7026,22 +6974,6 @@ $font_declarations_com
     grestore
 } def
 
-% draw some text centered and paraellel to x-axis
-/XCenterText {
-  /Text exch def
-  /Position exch def
-  /TextScale exch def
-  gsave
-  0 setgray
-  /$PlainFontname findfont .04 bw TextScale mul  scalefont setfont
-  newpath
-  xbhi xblo add  2 div
-  yblo Position bh add
-  moveto
-  Text stringwidth  pop neg 2 div 0 rmoveto
-  Text show
-  grestore
-} def
 
 # Draw a number in scientific notation.
 # Uses a multiplication symbol from the symbol font
@@ -7879,30 +7811,30 @@ our $TODO;
 my $Script = File::Spec->rel2abs($Hexdens::ScriptName);
 
 my %ExampleMD5 = (
-     1 => 'be9da508beaf086c32091d5dd1c764b7',
-     2 => 'e260bf02d7b76d1b76482cc6c83c9e2b',
-     3 => 'b0c7ec0a1edc579bd63f3c40055b2870',
-     4 => 'e12e5c7aee9d3dab5e745616bc789a38',
-     5 => '487547e4ca91aa379f2b8157174213bc',
-     6 => 'ba95bd6ce8f01a5605a0cdfe53356865',
-     7 => '15b98d849075eb5a643f2144dd419caa',
-     8 => '5abb601cd396822efb9fba22b135dcad',
-     9 => '4a247e6d2f86f0dbdeaec71474e9f0ec',
-    10 => 'd499aecce3e3edcba3d35e4aa2346f87',
-    11 => '8c7f1375c9c2732494da3458dab52346',
-    12 => '8e39d005d79acd83e836ecd007af8188',
-    13 => '8fc9f93e3aab3033c3b412687c38d6df',
-    14 => '157e857f87ec0d7a9c1990b6a95b553e',
-    15 => '4d975a285ea475ab249a03e2e19e7ff6',
-    16 => 'e756f03f9ccfdc23c9ebc3e182e98e8a',
-    17 => 'eb9c44987653f2b5f803adef6dbc74b6',
-    18 => '8b8b378be3aaa11a8b5344ee79c65c3d',
-    19 => '5e90cc1caf3532bddf88a44fbff53f7f',
-    20 => '7d181a7886925a53be35c7dde8782636',
-    21 => '363527f2c74fc22a3997cff784bea356',
-    22 => 'fc949143d0389de7c25bfbca4ebe6dbe',
-    23 => '15403b333c4b4b0599e66f22a086ba8d',
-    24 => 'ec7086533c7e396c765c79d8be28a562',
+     1 => '0d62024d85e3c5f58197466a3040485d',
+     2 => '42865724dda67ec75a97c9927bdc9008',
+     3 => '0f6f207ea0a5a29353a6930dddff1f4a',
+     4 => 'cf81195d9269c77e909519c690cfeea6',
+     5 => 'e4bed5ca9cd2efadfa6ac3c93821a864',
+     6 => 'c45f3becb457223c4a9c987db8a3dfa3',
+     7 => 'b27389e1e7dce16e23a28b26d47a2f78',
+     8 => '4fc1e66898ed1fbd97d237d424a11c33',
+     9 => '3c5a67b685bdd22989b5ae8239771b84',
+    10 => 'b8901e262aa259059c162d71b3e6ea6b',
+    11 => '405d621d18b60d05da0e0843f45a2ef9',
+    12 => '588e878bb7317265507080b66e5e8cc1',
+    13 => '06145b7d9a1dc47dbc7e571c98f42705',
+    14 => '025294dd5709ff8daa35cc5ca83b90e3',
+    15 => 'dfc62a528b3c40b3f95059be57afb01d',
+    16 => '50ce9131ac4d08c92e8c5a31b6800b86',
+    17 => '10c30be770ac716a92ac0ccd0b79e279',
+    18 => '9647521909e6c3119944ea6c2d355663',
+    19 => 'f3b2525f463ce9fbfffc346de7d596c1',
+    20 => 'a7696937a07056ef7a6c1570abc23fd7',
+    21 => '61326a03b30b152ce668a02e442efa67',
+    22 => 'fbde3924e8dcda0accf5298348d4313c',
+    23 => 'c55acc6359d34b4841f4593c6d3df4c9',
+    24 => 'ff7303a0e25d6874adca9284d024bf68',
 );
 
 #-------------------------------------------------------------------------------------

@@ -1406,6 +1406,14 @@ sub Shell::set_options {
         Hexdens::verbose( "words: " . join( ":", @ARGV ) );
         $ARGV[0] = '-' . $ARGV[0] unless $ARGV[0] =~ /^\-/;
         return undef unless GetOptions( \%h, @Hexdens::Optlist );
+        # command line options such as demo or paramfile are not settings
+        my %setting = map { $_ => 1 } @Hexdens::Optlistnames_set;
+        foreach my $k ( grep { !$setting{$_} } keys %h ) {
+            my $instead = exists $ComActs{$k} ? "use the command '$k'" : "use -$k on the command line";
+            $instead = "use -paramfile on the command line, or 'save' for the current settings" if $k eq 'paramfile';
+            Hexdens::herror("'$k' is not a setting; $instead.");
+            delete $h{$k};
+        }
         if ( @ARGV > 0 ) {
             print STDERR "Ignoring extra words at end of line '"
               . "Did you mean: -$ARGV[0] or forget to use single quotes?\n";
@@ -2385,13 +2393,13 @@ EOSHH
         'h|help|?',     'v',             'i',         'listcolors:i',
         'findcolors:s', 'listsymbols:i', 'ex:i',      'listfonts', 'listcolormaps',
         'man',          'mandoc',        'poddoc',     'htmldoc',   'html',
-        'pdfdoc:s',     'textdoc',       'version'
+        'pdfdoc:s',     'textdoc',       'version',     'paramfile', 'demo:i'
     );
 
     # these are used both interactively and on the command line
     # Put these in some order ?
     @Optlist_setable = (
-        'verbose!',      'mark=s', 'paramfile', 'holdview',
+        'verbose!',      'mark=s', 'holdview',
         'latexnumbers!', 'latexrun!',
         'dotfortimes!',
         'colormap=s',
@@ -2407,7 +2415,7 @@ EOSHH
 	'viewer:s', 'readline!',
 	'fontscale=f',
         'display!', 'batch=s',     'grided!',  'autodata!',
-        'demo:i',     'outfile=s', 'infile=s',  'keylabelskip=i', 'keylabels=i', 'key!',
+        'outfile=s', 'infile=s',  'keylabelskip=i', 'keylabels=i', 'key!',
         'xbuf=f',     'ybuf=f',
         'keywidth=f', 'keyheight=f', 'keyxoffset=f',   'keyyoffset=f',
         'xaxis!',   'yaxis!',  'ticksb!', 'tickst!','ticksl!', 'ticksr!',
@@ -2889,11 +2897,14 @@ EOSHH
 		    $line =~ s/B<no$option>//; # remove boolean negation option
 		    my $command_flag = FALSE;
 		    foreach ( qw( listcolors findcolors listfonts listsymbols listcolormaps
-                              html man ex ) ){
+                              html man ex demo ) ){
 			if( $option eq $_ ) { $command_flag = TRUE ;last}
 		    }
 		    if ($command_flag) {
 		        $line = '[command] ' . $line . "\n";
+		    }
+		    elsif ( grep { $option eq $_ } qw( paramfile version poddoc mandoc htmldoc pdfdoc textdoc ) ) {
+		        $line = '[command line] ' . $line . "\n";
 		    }
 		    else {
 			my $us = '';
@@ -8373,6 +8384,8 @@ sub test_completion {
     ok( $show{colormap} && !$show{version} && !$show{poddoc}, 'completion: show offers settings only' );
     my %unset = map { $_ => 1 } @{ $w->('unset ') };
     ok( $unset{key} && !$unset{noaxis}, 'completion: unset offers flags, not their no forms' );
+    my %set = map { $_ => 1 } @{ $w->('set ') };
+    ok( $set{title} && !$set{demo} && !$set{paramfile}, 'completion: set leaves out demo and paramfile' );
 }
 
 sub test_command_line {
@@ -8451,6 +8464,11 @@ sub test_data_formats {
 
 sub test_batch {
     my $dir = tempdir( CLEANUP => 1 );
+    spew( "$dir/nb", "set demo\nset paramfile\nexit\n" );
+    my ( undef, undef, $nberr ) = run_hexdens( $dir, '-batch', 'nb' );
+    like( $nberr, qr/'demo' is not a setting; use the command 'demo'/, 'set demo: not a setting' );
+    like( $nberr, qr/'paramfile' is not a setting/, 'set paramfile: not a setting' );
+    ok( !-e "$dir/.hexdens", 'set paramfile writes nothing' );
 
     spew( "$dir/b1", <<'EOB' );
 set -title "Hello"

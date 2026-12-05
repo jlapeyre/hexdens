@@ -4131,20 +4131,20 @@ sub process_data_file_line {
         }
     }
 
+    # Whether values are raised to a power after linear norming.
+    sub uses_power_norming {
+        die '$DataNorming must be set to "linear" or "power"'
+          unless $DataNorming eq 'linear' or $DataNorming eq 'power';
+        return $DataNorming eq 'power' && $DataTransformPower != 1;
+    }
+
     sub do_norming {
-        if (   $DataNorming eq 'linear'
-            or $DataTransformPower == 1 )
-        {
-            verbose "Doing linear norming.";
-            return norm_linear();
-        }
-        elsif ( $DataNorming eq 'power' ) {
+        if ( uses_power_norming() ) {
             verbose "Doing power norming.";
             return norm_power($DataTransformPower);
         }
-        else {
-            die '$DataNorming must be set to "linear" or "power"';
-        }
+        verbose "Doing linear norming.";
+        return norm_linear();
     }
 
     sub norm_linear {
@@ -4880,7 +4880,7 @@ sub make_key_color_boxes {
         $kc[$i] = scale_transform( $kc[$i] ) if $UseColTrans;
         $kb[$i] /= $NumKeyBars - 1;
 
-        $kb[$i] = inv_norm_power( $kb[$i] );
+        $kb[$i] = inv_norm_power( $kb[$i] ) if uses_power_norming();
         $kb[$i] = inv_norm_linear( $kb[$i] ) if $ShowNormalized != 1;
     }
     $s = "gsave\n";
@@ -7858,30 +7858,30 @@ our $TODO;
 my $Script = File::Spec->rel2abs($Hexdens::ScriptName);
 
 my %ExampleMD5 = (
-     1 => '0d62024d85e3c5f58197466a3040485d',
-     2 => '42865724dda67ec75a97c9927bdc9008',
-     3 => '0f6f207ea0a5a29353a6930dddff1f4a',
-     4 => 'cf81195d9269c77e909519c690cfeea6',
-     5 => 'e4bed5ca9cd2efadfa6ac3c93821a864',
-     6 => 'c45f3becb457223c4a9c987db8a3dfa3',
-     7 => 'b27389e1e7dce16e23a28b26d47a2f78',
-     8 => '4fc1e66898ed1fbd97d237d424a11c33',
-     9 => '3c5a67b685bdd22989b5ae8239771b84',
-    10 => 'b8901e262aa259059c162d71b3e6ea6b',
+     1 => '9b7085576e78cef0406f920a548185d5',
+     2 => '9679a0db62da5a7445d5a2160c8452f2',
+     3 => '1caff2e1b610347852ac321a199b6bb5',
+     4 => 'c0c1277aebb0208108dfb3a770da013c',
+     5 => 'a910c798106a231d6f5eb36aa2f62ba2',
+     6 => '45e607ae51862673d5554a7ea05d4938',
+     7 => 'e33d5b2e053b266614058852c70d2684',
+     8 => '834120558a6f943699e69c42e0f1a4e8',
+     9 => '4bba863a569cd612ab5fe014c7de2a19',
+    10 => 'c4f7d239048d87250c57a9353f042144',
     11 => '405d621d18b60d05da0e0843f45a2ef9',
     12 => '588e878bb7317265507080b66e5e8cc1',
-    13 => '06145b7d9a1dc47dbc7e571c98f42705',
-    14 => '025294dd5709ff8daa35cc5ca83b90e3',
-    15 => 'dfc62a528b3c40b3f95059be57afb01d',
-    16 => '50ce9131ac4d08c92e8c5a31b6800b86',
-    17 => '10c30be770ac716a92ac0ccd0b79e279',
-    18 => '9647521909e6c3119944ea6c2d355663',
-    19 => 'f3b2525f463ce9fbfffc346de7d596c1',
-    20 => 'a7696937a07056ef7a6c1570abc23fd7',
-    21 => '61326a03b30b152ce668a02e442efa67',
-    22 => 'fbde3924e8dcda0accf5298348d4313c',
-    23 => 'c55acc6359d34b4841f4593c6d3df4c9',
-    24 => 'ff7303a0e25d6874adca9284d024bf68',
+    13 => '7975eb5f1fccde3a85c493b121b12878',
+    14 => 'b77770b3fd5f1dfec0fac8a74a27ab8c',
+    15 => '9f36ee5795d7fbad26f703b565a1e060',
+    16 => 'bf19b17dadd76cac8fc248e71ca95f7a',
+    17 => 'ca66c597400a301f06e87fb9bad9aad7',
+    18 => 'd02fdfcef6d8e5420db3235826081676',
+    19 => '1e55c270249a906d702347c007f4f711',
+    20 => '50e0a25cb1533adc85deb55622880615',
+    21 => 'b45d4740b2dc7f95b7016832d4fc9eee',
+    22 => 'e31b858cf7e8b7aa461cf7e0433dacb4',
+    23 => '3ac5f932ef1b11d98928512231f032e9',
+    24 => 'e13524ff10c03db0c770cfea7ecc1210',
 );
 
 #-------------------------------------------------------------------------------------
@@ -8475,6 +8475,21 @@ sub test_pdfdoc {
     like( $err, qr/Unknown pdfdoc method/, 'pdfdoc: unknown method is reported' );
 }
 
+# Color maps and key labels.
+sub test_colormaps {
+    my $dir = tempdir( CLEANUP => 1 );
+    # values from -1 to 3 on a 5 by 5 grid
+    spew( "$dir/d.dat", join '', map { my $x = $_; map { "$x $_ " . ( -1 + ( $x + 5 * $_ ) / 6 ) . "\n" } 0 .. 4 } 0 .. 4 );
+    my $labels = sub {    # key labels, bottom to top
+        my $ps = slurp("$dir/$_[0]") // '';
+        return [ $ps =~ /^ \((-?[\d.]+)\) show$/mg ];
+    };
+    run_hexdens( $dir, '-ps', '-keylabelskip', 16, '-outfile', 'lin', 'd.dat' );
+    is_deeply( $labels->('lin.ps'), [qw(-1.00 1.00 3.00)], 'key labels are evenly spaced with linear norming' );
+    run_hexdens( $dir, '-ps', '-keylabelskip', 16, '-usepower', '-outfile', 'pow', 'd.dat' );
+    is_deeply( $labels->('pow.ps'), [qw(-1.00 0.00 3.00)], 'key labels follow the power with power norming' );
+}
+
 sub test_ghostscript {
   SKIP: {
         skip 'ghostscript (gs) not found', 5 unless Hexdens::ourwhich('gs');
@@ -8548,6 +8563,7 @@ sub run {
     test_outfile_suffix();
     test_viewers();
     test_tile_sizes();
+    test_colormaps();
     test_ghostscript();
     test_pdfdoc();
     test_example_snapshots();

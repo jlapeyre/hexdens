@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.45';
+our $VERSION = '0.46';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -76,7 +76,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.45 --  create density plots on a triangular or square lattice
+B<hexdens> v0.46 --  create density plots on a triangular or square lattice
 as pdf, png, svg, eps or PostScript.
 
 =head1  SYNOPSIS
@@ -1415,47 +1415,36 @@ sub Shell::set_options {
         return undef;
 }
 
+# The words to complete for an input line: an array ref, or undef for
+# file names. Separate from readline so the tests can check it.
+sub Shell::completion_words {
+    my ($line) = @_;
+    return [] if $line =~ /^\s*!/;
+    # aliases such as h and ? are left out
+    return [ grep { !/^(?:h|\?|!)$/ } sort keys %ComActs ] if $line =~ /^\s*[^\s]*$/;
+    return undef if $line =~ /^\s*se\w*\s+(?:batch|infile|outfile)\s+[^\s]*$/;
+    return undef if $line =~ /^\s*(?:p|pl|plo|plot|read|load|save)\s+/;
+    if ( $line =~ /^\s*se\w*\s+viewer\s+[^\s]*$/ ) {
+        return [ 'auto', grep { Hexdens::ourwhich($_) } @Hexdens::AutoViewers, 'mupdf' ];
+    }
+    return [ sort keys %Hexdens::FontList ] if $line =~ /^\s*se\w*\s+font\s+[^\s]*$/;
+    foreach my $command ( keys %Hexdens::CommandCompletions ) {
+        return $Hexdens::CommandCompletions{$command} if $line =~ /^\s*se\w*\s+$command\s+[^\s]*$/;
+    }
+    return \@Hexdens::Optlistnames_set if $line =~ /^\s*(?:set|se)\s+[^\s]*$/;
+    # show takes settings; the other command line options are not settings
+    return \@Hexdens::Optlistnames_set if $line =~ /^\s*(?:show|sh|sho)\s+[^\s]*$/;
+    return [ sort keys %Hexdens::HelpInteractive ] if $line =~ /^\s*(?:h|he|hel|help)\s+[^\s]*$/;
+    return [ grep { !/^no/ } @Hexdens::BoolVars ] if $line =~ /^\s*(?:u|un|uns|unse|unset)\s+[^\s]*$/;
+    return [];
+}
+
 # note  this variable my be useful: attempted_completion_over
 sub Shell::command_completion_function {
     my ( $text, $line, $start ) = @_;
-    my @coms = sort keys %ComActs;
     $term->Attribs->{completer_quote_characters} = "'\""; # this one is necessary
-    my $completion_words = [];
-    if ( $line =~ /^\s*!/ ) {
-        return();
-    }
-    if ( $line =~ /^\s*[^\s]*$/ ) {
-             $completion_words = [@coms];
-    }
-    if ( $line =~ /^\s*(set|se)\s+[^\s]*$/ ) {
-	$completion_words =  \@Hexdens::Optlistnames_set;
-    }
-    if ($line =~ /^\s*(set|se)\s+batch/ ) {
-        return (); # empty list defaults to filename completion
-    }
-    if ( $line =~ /^\s*(show|sh|sho)\s+[^\s]*$/ ) {
-	$completion_words =  \@Hexdens::Optlistnames_show;
-    }
-    if ( $line =~ /^\s*se\w+\s+font\s+[^\s]*$/ ) {
-	$completion_words = [ keys %Hexdens::FontList];
-    }
-    if ( $line =~ /^\s*(h|he|hel|help)\s+[^\s]*$/ ) {
-	$completion_words = [sort keys %Hexdens::HelpInteractive];
-    }
-    if ( $line =~ /^\s*(u|un|unse|unset)\s+[^\s]*$/ ) {
-	$completion_words = \@Hexdens::BoolVars;
-    }
-    if ( $line =~ /^\s*(p|pl|plo|plot)\s+/ ) {
-	return (); # empty list defaults to filename completion
-    }
-    if ( $line =~ /^\s*(load|save)\s+[^\s]*$/ ) {
-	return (); # empty list defaults to filename completion
-    }
-    foreach my $command (keys %Hexdens::CommandCompletions) {
-	if ( $line =~ /^\s*se[^\s]+\s+$command\s+[^\s]*$/ ) {
-            $completion_words = $Hexdens::CommandCompletions{$command} ;
-	}
-    }
+    my $completion_words = Shell::completion_words($line);
+    return () unless defined $completion_words;    # empty list: file name completion
     $term->Attribs->{completion_word} = $completion_words;
     my @matches = $term->completion_matches($text,
                                             $term->Attribs->{'list_completion_function'});
@@ -1821,7 +1810,7 @@ our (
     $Pi,                           $E,
     @Optlist,                      @OptlistShow,
     @Optlist_non_interactive,      @Optlist_setable,
-    @Optlistnames_set,             @Optlistnames_show,
+    @Optlistnames_set,
     $BatchFile,                    $Browser,
     $PdfLatex,                     %RgbCodes,
     @RgbNames,                     $NumberOfExamplePlots,
@@ -2448,10 +2437,6 @@ EOSHH
     @Optlist = ( @Optlist_non_interactive, @Optlist_setable );
     @OptlistShow = @Optlist;
     foreach (@OptlistShow) { s/[\=\:\!].?// }
-
-    # tab completion with 'show'
-    @Optlistnames_show = ( @Optlist_non_interactive, @Optlist_setable );
-    foreach (@Optlistnames_show) { s/[\:\=\!].?// }    # strip type symbols
 
     # tab completion with 'set'
     @Optlistnames_set = @Optlist_setable;
@@ -8373,6 +8358,23 @@ sub test_data_reading {
 #-------------------------------------------------------------------------------------
 # Tests that run hexdens as a separate program.
 
+# Tab completion words (Shell::completion_words), without readline.
+sub test_completion {
+    my $w = sub { Shell::completion_words(shift) };
+    local $Shell::ComActs{h} = sub { };    # an alias, added when the shell starts
+    my %first = map { $_ => 1 } @{ $w->('') };
+    ok( $first{plot} && !$first{h}, 'completion: commands, without aliases such as h' );
+    is_deeply( $w->('set colormap '), [qw(hue gray saturation brightness satbright viridis cividis plasma rdbu)],
+        'completion: set colormap offers the color maps' );
+    is( $w->('set viewer ')->[0], 'auto', 'completion: set viewer offers auto and installed viewers' );
+    is( $w->('set infile d'), undef, 'completion: set infile completes file names' );
+    is( $w->('read '),        undef, 'completion: read completes file names' );
+    my %show = map { $_ => 1 } @{ $w->('show ') };
+    ok( $show{colormap} && !$show{version} && !$show{poddoc}, 'completion: show offers settings only' );
+    my %unset = map { $_ => 1 } @{ $w->('unset ') };
+    ok( $unset{key} && !$unset{noaxis}, 'completion: unset offers flags, not their no forms' );
+}
+
 sub test_command_line {
     my $dir = tempdir( CLEANUP => 1 );
     # Interactive help takes a line starting with B< as the next option, so a
@@ -8944,6 +8946,7 @@ sub run {
     test_viewers();
     test_tile_sizes();
     test_colormaps();
+    test_completion();
     test_ghostscript();
     test_pdfdoc();
     test_example_snapshots();

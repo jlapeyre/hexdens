@@ -47,8 +47,8 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.39 --  create density plots on a triangular or square lattice in postscript
-or pdf format.
+B<hexdens> v0.39 --  create density plots on a triangular or square lattice
+as pdf, png, svg, eps or PostScript.
 
 =head1  SYNOPSIS
 

@@ -3401,6 +3401,7 @@ EOSHH
         }
         if ( exists $h->{demo} ) {
             $DoAllExamples = $h->{demo};
+            $Display = TRUE unless exists $h->{nodisplay};    # the demo is for viewing
         }
         if ( exists $h->{nodisplay} ) {
             $Display = FALSE;
@@ -7907,6 +7908,7 @@ sub do_all_examples {
         if ( $DoAllExamples == 0 ) {
             print "example $i/$n: hit enter (or 'q' to quit, or 'b' to go back)\n";
             my $line = <STDIN>; # using <> alone breaks things
+            return unless defined $line;    # end of input
             $i-=2 if $line =~ /b/ and $i > 1;
             $i-=1 if $line =~ /b/ and $i == 1;
             return if $line =~ /q/;
@@ -8589,6 +8591,14 @@ EOF
 
     $calls = $view->( "set tri\nplot tr1.dat\n", "$dir/bin" );
     is_deeply( $calls, ['zathura tr1.dat.pdf'], 'auto viewer: first one installed is used' );
+
+    # -demo shows the plots (input is empty here, so it stops after the first)
+    unlink $log;
+    run_hexdens( $dir, '-viewer', "$dir/bin/fakeview", '-demo' );
+    select( undef, undef, undef, 0.5 );
+    is( slurp($log), "fakeview allexampleout.pdf\n", '-demo shows the plots in the viewer' );
+    kill 'TERM', split /\n/, slurp("$dir/gv.pids") // '';
+    unlink "$dir/gv.pids";
 
     unlink "$dir/bin/zathura";
     $calls = $view->( "set tri\nplot tr1.dat\nreplot\nset square\nplot sq1.dat\n", "$dir/bin" );

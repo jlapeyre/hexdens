@@ -4,6 +4,27 @@ Entries before 0.28 were rebuilt from git history (some of it squashed from
 older bzr and tarball versions) and from notes that used to be in the script
 header. Dates are when the change was made, where known.
 
+## 0.42 (2026-12-04)
+
+viridis is the default color map, and viewer fixes.
+
+* The default color map is now `viridis` (perceptually uniform, color-blind
+  safe) instead of the rainbow `hue`. `-cmhue` or `-colormap hue` gives the old
+  look.
+* `-listcolormaps` (`listcolormaps` in interactive mode) lists the color maps.
+* Examples (`ex N`, `-demo`) use the color map that is set, unless the example
+  chooses its own. Example 25 now shows `hue`, and example 28 `plasma`.
+* xpdf 4 showed an empty window: hexdens passed the file in the form xpdf 3
+  used. It now uses xpdf 4's `openFile`, raises the window on each plot, and
+  closes xpdf 4's sidebar in a new window.
+* `-demo` shows the plots, as documented; it only wrote them. It also stops at
+  the end of input.
+* `-viewer` turns on `-display`, so `hexdens -viewer zathura data.dat` shows
+  the plot.
+* Interactive mode says how to get line editing and history when no readline
+  module is installed (`perl-Term-ReadLine-Gnu` on Fedora).
+* Clearer documentation of `-viewer`.
+
 ## 0.41 (2026-12-04)
 
 Color-blind-safe color maps and a key label.

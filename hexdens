@@ -26,7 +26,7 @@ package Hexdens;
 
 # When changing the version, also change it in the pod section =head1 NAME,
 # then regenerate DOC.pod with `hexdens -poddoc`.
-our $VERSION = '0.41';
+our $VERSION = '0.42';
 
 # use POSIX module for log10 and floor functions
 use POSIX;
@@ -35,6 +35,7 @@ use Term::ReadLine;
 use Text::ParseWords;
 use Data::Dumper;
 use Carp;
+use File::Spec;
 
 # Use File::Which, if installed, to find helper programs. See ourwhich().
 my $HaveWhich = eval { require File::Which; 1; };
@@ -75,7 +76,7 @@ This file is organized (!) as follows from top to bottom:
 
 =head1  NAME
 
-B<hexdens> v0.41 --  create density plots on a triangular or square lattice
+B<hexdens> v0.42 --  create density plots on a triangular or square lattice
 as pdf, png, svg, eps or PostScript.
 
 =head1  SYNOPSIS
@@ -168,8 +169,8 @@ Here is an example:
  hexdens> plot 'other.dat'
 
 In the example, the first plot is displayed twice, adding a title the second time. Then, data from
-a second data file is plotted. If Term::Readline is installed on your system (It is available
-as a package in all linux distributions.) then you can use command history and tab completion.
+a second data file is plotted. If Term::ReadLine::Gnu is installed (see L</"REQUIREMENTS AND DEPENDENCIES">) you can use
+command line editing, history and tab completion.
 (Ie, hit 'tab' twice after typing a bit.)
 Try tab completion in various contexts. (In particular, this document may be out of date,
 and tab completion can show available commands or arguments.)
@@ -300,7 +301,7 @@ it will be loaded automatically.
 Print this entire user documentation as plain text. Using B<man> or B<html> if possible
 preferable.
 
-=item B<listcolors>, B<listsymbols>, B<listfonts>, B<findcolors>
+=item B<listcolors>, B<listcolormaps>, B<listsymbols>, B<listfonts>, B<findcolors>
 
 =for trihelp commands stop
 
@@ -723,9 +724,13 @@ use B<read> and then B<plot>.)
 =head2      Density to Color map:
 
 B<-colormap> I<NAME>
-set the color map: one of B<viridis>, B<cividis>, B<plasma>, B<rdbu>, B<hue>
-(default), B<gray>, B<saturation>, B<brightness> or B<satbright>. A name may be
-shortened (C<-colormap vir>).
+set the color map: one of B<viridis> (default), B<cividis>, B<plasma>, B<rdbu>,
+B<hue>, B<gray>, B<saturation>, B<brightness> or B<satbright>. A name may be
+shortened (C<-colormap vir>). B<-listcolormaps> lists them. Examples 25-28 show
+hue, cividis, rdbu and plasma, and most other examples use viridis.
+
+B<-listcolormaps>
+print the color maps, each with a short description, marking the current one.
 
 B<viridis>, B<cividis> and B<plasma> are perceptually uniform: equal steps in
 the data look like equal steps in color, and they can be read by people with
@@ -750,7 +755,7 @@ the remaining two color parameters may be set manually and will change the
 appearance of the plot.
 
 B<-cmhue>
-(default)  set color map to 'hue' for density plot. This is a 'false color'
+set color map to 'hue' (the default before version 0.42) for density plot. This is a 'false color'
 plot. If B<-cmhue> is set, then  B<-saturation> and B<-brightness> set constant
 saturation and brightness
 
@@ -1015,7 +1020,7 @@ input filenames. This is intended for interactive use. But the B<plot>
 command also can set the input filename.
 
 B<-display> B<-nodisplay>
-Show plots in an external viewer, chosen with B<-viewer>. With xpdf, plots are
+Show plots in an external viewer, chosen with B<-viewer>. B<-viewer> turns this on. With xpdf, plots are
 shown in one window (or a new window for each plot if B<holdview> is unset).
 Other viewers are started once for each plot file and show the plot again
 when it is rewritten; with B<holdview>, the previous viewer is closed when
@@ -1028,13 +1033,22 @@ the width of the plotted data area in centimeters. If the plot
 is too big for the page and eps or pdf are requested, then the plot is automatically rescaled
 to fit on the page.
 
-B<-viewer> I<VIEWERNAME>
-(default C<auto>) The viewer program used to show plots: a program name, such
-as C<evince>, C<okular>, C<zathura>, C<xpdf>, C<gv>, C<xdg-open> or (on macOS)
-C<open>, or a path to a program. With C<auto>, the first of these that is
-installed is used: xpdf, evince, okular, zathura, atril, qpdfview, xdg-open
-(or open on macOS), gv. png and svg plots are shown with xdg-open or open
-when they are installed, since pdf viewers can't show them.
+B<-viewer> I<PROGRAM>
+(default C<auto>) The program that shows the plots. Give the name of its
+executable, as you would type it in a shell, or its full path: for example
+C<-viewer zathura>, C<-viewer evince>, C<-viewer okular>, C<-viewer xpdf>,
+C<-viewer gv>, C<-viewer xdg-open>, or C<-viewer open> on macOS. Any program
+that takes the plot file name as its argument works.
+
+With C<auto>, the first of these that is installed is used: xpdf, evince,
+okular, zathura, atril, qpdfview, xdg-open (or open on macOS), gv. png and svg
+plots are shown with xdg-open or open when they are installed, since pdf
+viewers can't show them. To use one viewer every time you run hexdens in a
+directory, put C<$Viewer = 'zathura';> in F<.hexdens> there.
+
+Giving B<-viewer> also turns on B<-display>, so C<hexdens -viewer zathura data.dat>
+writes the plot and shows it. (Plots are also shown in interactive mode and
+with B<-demo>.)
 
 B<-viewerscale> I<SCALE>
 If using gv as a viewer, scale (that is, magnify) the viewing area by
@@ -1126,7 +1140,8 @@ write example plot number I<n>. If B<-display> is given, show plot in viewer.
 B<-demo> I<n>
 write and display all example plots. If optional number I<n> is given,
 there is a pause of I<n> seconds between plots. Otherwise the user is prompted
-for the next example.
+for the next example. The plots are shown in the viewer chosen with B<-viewer>;
+with B<-nodisplay> they are only written.
 
 B<-v>
 verbose print more messages during operation.
@@ -1162,8 +1177,10 @@ package must be installed in order for readline support
 be enabled. This makes the interactive mode much more friendly.
 There are two different perl readline modules.
 Command line completion in interactive mode is only supported if
-the perl gnu readline interface is available. This will be in
-a package named something like I<libterm-readline-gnu-perl>.
+the perl gnu readline interface, Term::ReadLine::Gnu, is installed: the
+package I<perl-Term-ReadLine-Gnu> on Fedora, I<libterm-readline-gnu-perl> on
+Debian and Ubuntu, or C<cpan Term::ReadLine::Gnu>. Without a readline module
+hexdens says so when interactive mode starts.
 
 The program I<ipe> is necessary for the B<-latexrun> option to process latex
 text.
@@ -1534,6 +1551,11 @@ sub Shell::start_readline {
     if ($module_name eq 'Term::ReadLine::Gnu') {
         Hexdens::verbose( "Command line completion enabled.");
     }
+    elsif ( $module_name eq 'Term::ReadLine::Stub' and -t STDIN ) {
+        print "No line editing or history: install the perl module Term::ReadLine::Gnu\n"
+          . "  (Fedora: perl-Term-ReadLine-Gnu, Debian/Ubuntu: libterm-readline-gnu-perl,\n"
+          . "  or: cpan Term::ReadLine::Gnu).\n";
+    }
     else {
         Hexdens::verbose("No support for command line completion.");
     }
@@ -1592,7 +1614,7 @@ sub Shell::run_shell {
     $ComActs{"?"} = $ComActs{help};
 
     # make commands out of these things that are also called via 'set'
-    foreach my $com (qw( listcolors findcolors listsymbols listfonts )) {
+    foreach my $com (qw( listcolors findcolors listsymbols listfonts listcolormaps )) {
         $ComActs{$com} = sub {
             Hexdens::process_command_line_options( { $com => $_[0] } );
             return undef;
@@ -1854,11 +1876,9 @@ $LandScape = FALSE;
 #$Ymin = -20;
 #$Ymax = 20;
 
-# Use color or grayscale to denote data value.
-# color 1, grayscale 0
-$ColorMap = 'hue';
-#$ColorMap = 'cmgray';
-#$ColorMap = 'saturation';
+# The color map: viridis, cividis, plasma, rdbu, hue, gray, saturation,
+# brightness or satbright. Run `hexdens -listcolormaps` to see what they are.
+$ColorMap = 'viridis';
 
 # These are the title and labels strings. Escape codes can be used as described in
 # the manual.
@@ -2372,7 +2392,7 @@ EOSHH
 
     @Optlist_non_interactive = (
         'h|help|?',     'v',             'i',         'listcolors:i',
-        'findcolors:s', 'listsymbols:i', 'ex:i',      'listfonts',
+        'findcolors:s', 'listsymbols:i', 'ex:i',      'listfonts', 'listcolormaps',
         'man',          'mandoc',        'poddoc',     'htmldoc',   'html',
         'pdfdoc:s',     'textdoc',       'version'
     );
@@ -2867,7 +2887,7 @@ EOSHH
 		    $option = $1;
 		    $line =~ s/B<no$option>//; # remove boolean negation option
 		    my $command_flag = FALSE;
-		    foreach ( qw( listcolors findcolors listfonts listsymbols
+		    foreach ( qw( listcolors findcolors listfonts listsymbols listcolormaps
                               html man ex ) ){
 			if( $option eq $_ ) { $command_flag = TRUE ;last}
 		    }
@@ -3361,6 +3381,10 @@ EOSHH
             print_codes_columns( \@RgbNames, $n );
             iexit(0);
         }
+        if ( exists $h->{listcolormaps} ) {
+            print_colormaps();
+            iexit(0);
+        }
         if ( exists $h->{listfonts} ) {
             print_codes_columns( [ keys %FontList ], 4 );
             iexit(0);
@@ -3400,7 +3424,10 @@ EOSHH
         }
         if ( exists $h->{demo} ) {
             $DoAllExamples = $h->{demo};
+            $Display = TRUE unless exists $h->{nodisplay};    # the demo is for viewing
         }
+        # choosing a viewer means showing the plots
+        $Display = TRUE if exists $h->{viewer} and not exists $h->{nodisplay};
         if ( exists $h->{nodisplay} ) {
             $Display = FALSE;
         }
@@ -3729,7 +3756,9 @@ sub check_if_software_is_installed {
 # readable with color blindness and in grayscale (cividis is designed for
 # color vision deficiency); rdbu (matplotlib's RdBu_r, from ColorBrewer) is
 # a diverging blue-white-red map for data with a meaningful middle.
-our %ColorTables = (
+our ( %ColorTables, @ColorMaps, %ColorMapInfo );
+BEGIN {    # set at compile time: options are processed before this code runs
+%ColorTables = (
     viridis => '440154 470d60 48186a 482374 472d7b 453781 424086 3e4989 3b528b 375b8d 33638d
                 2f6b8e 2c728e 297a8e 26828e 23898e 21918c 1f988b 1fa088 22a785 28ae80 32b67a
                 3fbc73 4ec36b 5ec962 70cf57 84d44b 98d83e addc30 c2df23 d8e219 ece51b fde725',
@@ -3743,7 +3772,25 @@ our %ColorTables = (
                 aed3e6 c2ddec d4e6f1 e0ecf3 ecf2f5 f7f6f6 f9eee7 fbe5d8 fddcc9 fbccb4 f8bb9e
                 f5aa89 ee9677 e48066 db6b55 d05548 c53e3d ba2832 ab162a 930e26 7c0722 67001f',
 );
-our @ColorMaps = ( qw(hue gray saturation brightness satbright), sort keys %ColorTables );
+@ColorMaps = qw(viridis cividis plasma rdbu hue gray saturation brightness satbright);
+%ColorMapInfo = (
+    viridis    => 'dark blue, green, yellow; perceptually uniform, color-blind safe',
+    cividis    => 'dark blue, gray, yellow; made for color vision deficiency',
+    plasma     => 'dark blue, magenta, orange, yellow; perceptually uniform',
+    rdbu       => 'blue, white, red; diverging, white at zero',
+    hue        => 'rainbow of hues (set the range with cmlo and cmhi)',
+    gray       => 'shades of gray',
+    saturation => 'saturation of one hue (set the hue with hue)',
+    brightness => 'brightness of one hue (set the hue with hue)',
+    satbright  => 'saturation and brightness of one hue',
+);
+}
+
+# Print the color maps, marking the current one.
+sub print_colormaps {
+    printf "%s %-10s  %s\n", ( $_ eq $ColorMap ? '*' : ' ' ), $_, $ColorMapInfo{$_} for @ColorMaps;
+    print "(* is the current color map. Set it with -colormap NAME, or set colormap NAME.)\n";
+}
 
 sub is_table_colormap {
     return exists $ColorTables{$ColorMap};
@@ -4479,20 +4526,21 @@ sub setup_example_plots {
         },
         {
             FILE => 'tr1.dat',
-            ARGS => '-tri -saturation .5  -title \' -saturation .5 \''
+            ARGS => '-tri -cmhue -saturation .5  -title \' -saturation .5 \''
         },
         {
             FILE => 'tr1.dat',
-            ARGS => '-tri -brightness .5  -title \' -brightness .5 \''
+            ARGS => '-tri -cmhue -brightness .5  -title \' -brightness .5 \''
         },
         {
             FILE => 'sq1.dat',
             ARGS =>
 ' -title \'Test\it  several\bi \green  text\bf \black  features\rm  X\^ 2\- x\^ 2\- \xi \^ 2\- \langle X\rangle \^ \h-3 3\- \IndianRed2 \otimes \' -xlabel \'x\' -ylabel \'y\' '
         },
-        { FILE => 'tr1.dat', ARGS => q{-tri -colormap viridis -title 'Color map viridis'} },
+        { FILE => 'tr1.dat', ARGS => q{-tri -colormap hue -title 'Color map hue'} },
         { FILE => 'sq1.dat', ARGS => q{-colormap cividis -title 'Color map cividis'} },
         { FILE => 'tr1.dat', ARGS => q{-tri -colormap rdbu -title 'Color map rdbu'} },
+        { FILE => 'sq1.dat', ARGS => q{-colormap plasma -title 'Color map plasma'} },
     );
     for my $i ( 0 .. $#example_plots ) {    # sequential filenames
         my $j = $i + 1;
@@ -4522,6 +4570,8 @@ sub do_example {
     }
     # copy the format given on the command line that runs this example
     $args    .= " -$PSFormat -dpi $PngDpi ";
+    # and the color map, unless the example chooses one
+    $args .= " -colormap $ColorMap " unless $args =~ /-(?:cm|colormap)/;
     $outbase .= ".$PSFormat";
     # The child process only writes the plot; this process shows it.
     my $com = "$ScriptName -nodisplay $args -outfile $outbase $name";
@@ -7793,14 +7843,38 @@ sub show_plot {
     else                      { show_plot_other( $path, $file, $new ) }
 }
 
+# The major version of an xpdf program, from 'xpdf -v'; cached. 4 if unknown.
+my %XpdfVersion;
+sub xpdf_major_version {
+    my ($xpdf) = @_;
+    return $XpdfVersion{$xpdf} //= do {
+        my $v = qx{'$xpdf' -v 2>&1} // '';
+        $v =~ /version (\d+)\./ ? $1 : 4;
+    };
+}
+
+# xpdf 3 opens the file named after '-remote NAME'. In xpdf 4 everything
+# after '-remote NAME' is a command (a file name there gave an empty window),
+# so the file is opened with openFile(), and the window is raised.
 sub show_plot_xpdf {
     my ( $xpdf, $file, $new ) = @_;
+    my $fresh;    # a new xpdf window
     if ( not defined $XpdfServerId or !$HoldView or $new ) {
         $XpdfServerId = $$ . ( $XpdfServerCount++ ? "-$XpdfServerCount" : '' );
+        $fresh = 1;
     }
     my $opts = $XpdfOpts;
     $opts =~ s/\%pid/$XpdfServerId/;
-    start_viewer( $xpdf, split( ' ', $opts ), $file );
+    my @opts = split( ' ', $opts );
+    if ( xpdf_major_version($xpdf) >= 4 and $opts =~ /(?:^|\s)-remote\s+(\S+)/ ) {
+        my $server = $1;
+        $opts =~ s/(?:^|\s)-remote\s+\S+/ /;
+        # xpdf 4 opens with a sidebar of thumbnails; close it in a new window
+        start_viewer( $xpdf, split( ' ', $opts ), '-remote', $server,
+            'openFile(' . File::Spec->rel2abs($file) . ')', ( $fresh ? 'closeSidebar' : () ), 'raise' );
+        return;
+    }
+    start_viewer( $xpdf, @opts, $file );
 }
 
 sub viewer_is_running {
@@ -7885,6 +7959,7 @@ sub do_all_examples {
         if ( $DoAllExamples == 0 ) {
             print "example $i/$n: hit enter (or 'q' to quit, or 'b' to go back)\n";
             my $line = <STDIN>; # using <> alone breaks things
+            return unless defined $line;    # end of input
             $i-=2 if $line =~ /b/ and $i > 1;
             $i-=1 if $line =~ /b/ and $i == 1;
             return if $line =~ /q/;
@@ -7981,33 +8056,34 @@ our $TODO;
 my $Script = File::Spec->rel2abs($Hexdens::ScriptName);
 
 my %ExampleMD5 = (
-     1 => 'd1754bc5c96ebc65ed849b2c7fc43908',
-     2 => '5e360e34929525783b190a14e1c3bc4b',
-     3 => 'a721bd34e7d235757512f1a833bdbcf6',
-     4 => 'b3231755008801bd018753afc4fa3823',
+     1 => 'b00051ed04987c39ad00487af4e720e3',
+     2 => '6faa6376dc9cb512a950538f3c0e1ee5',
+     3 => 'e9abb8ca5e19c2b3e133e7518961aeab',
+     4 => 'edac3938be61bc04c590e73ee3ef0d9b',
      5 => 'a0eddaf4e9b9a7d42446ce1b4063d68b',
      6 => 'aac3326d96f13b8a1ff270fddf5a24bb',
      7 => 'bd82e9c581eb33d4e380b66711ca82c6',
      8 => 'e8bc4c4cb9b3b0e4ff9620bf927d5388',
      9 => '15edf7ca8c928c093eeb1df717399bf5',
     10 => '6bbeab4d32ac82f2d126aa2e49da415d',
-    11 => '2557e6c3f28449c123f20bb313d6d603',
-    12 => '10ea3f5fad2ef4c59c4a3040eb3d1041',
-    13 => 'e8bfc632552cabbfee0b7d5dab3d8cb7',
-    14 => 'd1be20772a39341b2d0a7558a7e58aaa',
-    15 => '12d0fdbbc44c86327e4e4b5e0708e0ca',
-    16 => '830e290c45ac75d0f23bc929ac36e928',
-    17 => '9afcbf2549bb08a5e2b6da0ae3a265d0',
-    18 => 'be3e66547e5a53ec3fef241ab2214c17',
-    19 => 'd94f667f6d9c4e88c60ef7e5e0682ced',
-    20 => 'e79534487ab34c2e3bd073288377a427',
-    21 => '34db36213d105fa111a4e0b47c33cde7',
+    11 => 'be6c90580b3a30a5a91ebbf01301fe52',
+    12 => '35db4a07dbd8b2040dc8151fa0793b67',
+    13 => 'ba3cb2a0bb9f45a0a1cfaaf2cbc7c78c',
+    14 => '7af3c0004677d85f9ee5e085b849e843',
+    15 => 'c91a9a521828a6ff0f2e735ee2bf6d89',
+    16 => '70fe86c85bb711721150bb931f43a9d1',
+    17 => '5154a90ee23c64c91c7be9ad90bc5508',
+    18 => '2823d82c62509bab11bdc65346beedad',
+    19 => 'd036530442260af262267ba17b93eb00',
+    20 => 'fc36d069a3e848e6b1186cfd46fe140a',
+    21 => '2c4d1b361b6531107ca03db56d15f30d',
     22 => 'a2538d5a73e0094197a967e1b88f92ce',
     23 => '057215dce5e2805e212e537fc40461bb',
-    24 => 'd802a8ad17433ce567c10d91595cd1d4',
-    25 => 'd63407b41ac84680cbc2cbe391496f2a',
+    24 => '4824d112d1cdcd50b8afed38666b4d80',
+    25 => '53c3653ee3a1e7d2cdfc8757a0b6654a',
     26 => '0ab7789ce3de3c67c8672ef38a2d4b4a',
     27 => '829f9a6cda1e1f241661ade63442c3e2',
+    28 => '8995069bbcc70b89a90e37770a2b09a4',
 );
 
 #-------------------------------------------------------------------------------------
@@ -8384,11 +8460,11 @@ sub test_parameter_files {
     unlink("$dir/.hexdens");
 
     run_hexdens( $dir, '-ps', '-ex', 3 );    # writes tr1.dat
-    run_hexdens( $dir, '-ps', '-tri', '-cmlo', '0.5', '-outfile', 'cl', 'tr1.dat' );
+    run_hexdens( $dir, '-ps', '-tri', '-cmhue', '-cmlo', '0.5', '-outfile', 'cl', 'tr1.dat' );
     spew( "$dir/tr1.dat.p", "\$ColorMapLo = 0.5;\n" );
-    run_hexdens( $dir, '-ps', '-tri', '-outfile', 'pf', 'tr1.dat' );
+    run_hexdens( $dir, '-ps', '-tri', '-cmhue', '-outfile', 'pf', 'tr1.dat' );
     unlink("$dir/tr1.dat.p");
-    run_hexdens( $dir, '-ps', '-tri', '-outfile', 'none', 'tr1.dat' );
+    run_hexdens( $dir, '-ps', '-tri', '-cmhue', '-outfile', 'none', 'tr1.dat' );
     my $cl = ps_md5("$dir/cl.ps");
     isnt( $cl, ps_md5("$dir/none.ps"), 'cmlo changes the plot' );
     is( ps_md5("$dir/pf.ps"), $cl, 'infile.p sets parameters' );
@@ -8465,10 +8541,13 @@ sub test_tile_sizes {
 sub test_viewers {
     my $dir = tempdir( CLEANUP => 1 );
     my $log = "$dir/viewer.log";
-    spew( "$dir/fakexpdf", <<"EOF1" );
+    for my $v ( 3, 4 ) {    # fake xpdf 3 and xpdf 4
+        spew( "$dir/fakexpdf" . ( $v == 3 ? 3 : '' ), <<"EOF1" );
 #!$^X
+if ( "\@ARGV" eq '-v' ) { print "xpdf version $v.06\\n"; exit }
 open my \$f, '>>', '$log'; print \$f "xpdf \@ARGV\\n";
 EOF1
+    }
     spew( "$dir/fakegv", <<"EOF2" );
 #!$^X
 sub logit { open my \$f, '>>', '$log'; print \$f "\@_\\n"; close \$f }
@@ -8478,7 +8557,7 @@ open my \$p, '>>', '$dir/gv.pids'; print \$p "\$\$\\n"; close \$p;
 logit("gv start \@ARGV");
 select( undef, undef, undef, 0.1 ) for 1 .. 50;
 EOF2
-    chmod 0755, "$dir/fakexpdf", "$dir/fakegv";
+    chmod 0755, "$dir/fakexpdf", "$dir/fakexpdf3", "$dir/fakegv";
     run_hexdens( $dir, '-ps', '-ex', 3 );    # writes tr1.dat
     my $view = sub {
         my ( $coms, @args ) = @_;
@@ -8496,18 +8575,26 @@ EOF2
     is_deeply( $calls, [ 'gv start tr1.dat.pdf', 'gv reload' ], 'gv: replot reloads the same gv' );
 
     ( $st, $calls ) = $view->("plot tr1.dat\nreplot\n");
-    is_deeply( $calls, [ ('xpdf -remote SERV -z page -aaVector no tr1.dat.pdf') x 2 ],
-        'xpdf: replot uses the same xpdf window' );
+    is_deeply( $calls, [ "xpdf -z page -aaVector no -remote SERV openFile($dir/tr1.dat.pdf) closeSidebar raise",
+            "xpdf -z page -aaVector no -remote SERV openFile($dir/tr1.dat.pdf) raise" ],
+        'xpdf 4: replot opens the plot in the same xpdf window and raises it' );
 
     ( $st, $calls ) = $view->("unset holdview\nplot tr1.dat\nreplot\n");
     is( scalar(@$calls), 2, 'xpdf without holdview: two plots shown' );
-    isnt( ( split ' ', $calls->[0] )[2], ( split ' ', $calls->[1] // '' )[2],
+    isnt( ( split ' ', $calls->[0] )[6], ( split ' ', $calls->[1] // '' )[6],
         'xpdf without holdview: each plot in a new window' );
 
     ( $st, $calls ) = $view->("plot tr1.dat\nset viewer gv\nreplot\nset viewer xpdf\nreplot\n");
     is( $st, 0, 'switching between xpdf and gv: hexdens is not killed' );
     is_deeply( [ map { (split)[0] } @$calls ], [ 'xpdf', 'gv', 'xpdf' ],
         'switching between xpdf and gv: each plot is shown in the chosen viewer' );
+
+    rename "$dir/fakexpdf", "$dir/fakexpdf4";
+    rename "$dir/fakexpdf3", "$dir/fakexpdf";
+    ( $st, $calls ) = $view->("plot tr1.dat\n");
+    rename "$dir/fakexpdf", "$dir/fakexpdf3";
+    rename "$dir/fakexpdf4", "$dir/fakexpdf";
+    is_deeply( $calls, ['xpdf -remote SERV -z page -aaVector no tr1.dat.pdf'], 'xpdf 3: file name after -remote NAME' );
 
     ( $st, $calls ) = $view->("set viewer gv\nexample 2\nexample 3\nexample 3\n");
     is_deeply( $calls, [ 'gv start ex2.pdf', 'gv start ex3.pdf', 'gv reload' ],
@@ -8557,6 +8644,22 @@ EOF
 
     $calls = $view->( "set tri\nplot tr1.dat\n", "$dir/bin" );
     is_deeply( $calls, ['zathura tr1.dat.pdf'], 'auto viewer: first one installed is used' );
+
+    # -demo shows the plots (input is empty here, so it stops after the first)
+    unlink $log;
+    run_hexdens( $dir, '-viewer', "$dir/bin/fakeview", '-demo' );
+    select( undef, undef, undef, 0.5 );
+    is( slurp($log), "fakeview allexampleout.pdf\n", '-demo shows the plots in the viewer' );
+    kill 'TERM', split /\n/, slurp("$dir/gv.pids") // '';
+    select( undef, undef, undef, 0.3 );    # let it log that it closed
+    unlink $log;
+    run_hexdens( $dir, '-viewer', "$dir/bin/fakeview", '-tri', 'tr1.dat' );
+    select( undef, undef, undef, 0.5 );
+    is( slurp($log), "fakeview tr1.dat.pdf\n", '-viewer turns on display' );
+    kill 'TERM', split /\n/, slurp("$dir/gv.pids") // '';
+    select( undef, undef, undef, 0.3 );
+    unlink $log, "$dir/gv.pids";
+    unlink "$dir/gv.pids";
 
     unlink "$dir/bin/zathura";
     $calls = $view->( "set tri\nplot tr1.dat\nreplot\nset square\nplot sq1.dat\n", "$dir/bin" );
@@ -8618,7 +8721,15 @@ sub test_colormaps {
     is_deeply( $labels->('div.ps'), [qw(-3.00 0.00 3.00)], 'rdbu: range symmetric about zero, linear' );
     my $ps = slurp("$dir/div.ps") // '';
     like( $ps, qr/^\/cmn 33 def$/m, 'table color map written' );
-    unlike( slurp("$dir/lin.ps") // '', qr/tablecolor/, 'no table for the hue color map' );
+    like( slurp("$dir/lin.ps") // '', qr/% color map viridis/, 'viridis is the default color map' );
+    run_hexdens( $dir, '-ps', '-cmhue', '-outfile', 'hue', 'd.dat' );
+    unlike( slurp("$dir/hue.ps") // '', qr/tablecolor/, 'no table for the hue color map' );
+    ( undef, my $list ) = run_hexdens( $dir, '-listcolormaps' );
+    like( $list, qr/^\* viridis .*\n(?:  \w+ .*\n){8}/m, '-listcolormaps lists the nine maps, marking the current one' );
+    spew( "$dir/b", "set colormap plasma\nex 1\nex 5\nexit\n" );
+    ( undef, my $exout ) = run_hexdens( $dir, '-batch', 'b' );
+    like( $exout, qr/-colormap plasma .*sq1\.dat/, 'examples use the current color map' );
+    unlike( $exout, qr/-cmgray.*-colormap/, 'unless they choose their own' );
     run_hexdens( $dir, '-ps', '-colormap', 'vir', '-outfile', 'v', 'd.dat' );
     like( slurp("$dir/v.ps") // '', qr/% color map viridis/, 'a color map name can be shortened' );
     my ( $st, $out, $err ) = run_hexdens( $dir, '-ps', '-colormap', 'bogus', 'd.dat' );
